@@ -1,0 +1,1140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Verse Memory</title>
+<meta name="theme-color" content="#7a2e1f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{
+  --bg:#faf7f2; --card:#fff; --ink:#1f1a17; --muted:#6b625b; --line:#e6dfd6;
+  --accent:#7a2e1f; --accent-ink:#fff; --soft:#f3ebe1; --good:#2f6b3a; --warn:#9a5b00;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#171412; --card:#221e1b; --ink:#f1ece6; --muted:#a99f96; --line:#3a332e;
+    --accent:#e0866f; --accent-ink:#1b1210; --soft:#2c2622; --good:#7fc28b; --warn:#e3a64a; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:8px;padding:10px 16px}
+header h1{font-size:17px;margin:0;flex:1;font-weight:650}
+nav.tabs{display:flex;gap:4px;padding:8px 16px 0;max-width:720px;margin:0 auto}
+nav.tabs button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--ink);
+  padding:9px 4px;border-radius:10px;font:inherit;font-size:15px}
+nav.tabs button[aria-selected=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+main{max-width:720px;margin:0 auto;padding:12px 16px 190px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);
+  display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.qnum{color:var(--accent);font-weight:700}
+.q{font-size:22px;font-weight:650;line-height:1.3}
+.a{font-size:18px}
+.ref{font-weight:650;color:var(--accent)}
+.verse{font-style:italic}
+.speaking{outline:3px solid var(--accent);outline-offset:2px}
+span.speaking{outline:none;background:color-mix(in srgb, var(--accent) 18%, transparent);border-radius:4px}
+.half{flex:1 1 0;min-width:0}
+.piece.current{background:var(--soft);border-radius:4px}
+button{cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:10px;
+  padding:10px 14px;font:inherit;font-size:15px;min-height:44px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.small{padding:6px 10px;min-height:36px;font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row.spread{justify-content:space-between}
+.grow{flex:1}
+.controls{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.controls .inner{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+select,input[type=range]{font:inherit}
+select{max-width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+input[type=range]{flex:1;accent-color:var(--accent)}
+.muted{color:var(--muted);font-size:14px}
+.banner{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:15px}
+.list button{display:flex;width:100%;text-align:left;gap:10px;border:0;border-bottom:1px solid var(--line);
+  background:none;color:var(--ink);padding:12px 4px;font:inherit}
+.list button .n{color:var(--accent);font-weight:700;min-width:2.2em}
+.badge{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.badge.known{color:var(--good)}
+.hidden{display:none !important}
+.diff .miss{background:color-mix(in srgb, var(--warn) 22%, transparent);border-radius:4px;padding:0 2px;font-weight:600}
+.diff .extra{text-decoration:line-through;color:var(--muted)}
+.diff .ok{}
+.miss{background:color-mix(in srgb, var(--warn) 22%, transparent);border-radius:4px;padding:0 2px}
+.extra{text-decoration:line-through}
+.verdict{font-weight:700;font-size:17px;color:var(--ink)}
+.verdict.good{color:var(--good)} .verdict.mid{color:var(--warn)} .verdict.low{color:var(--accent)}
+.btn.suggest{outline:3px solid var(--accent);outline-offset:2px}
+details summary{cursor:pointer;margin-top:8px}
+.opt{display:block;margin:10px 0;font-size:15px}
+.opt input{transform:scale(1.2);margin-right:6px}
+.btn.big{font-size:18px;min-height:52px}
+.part{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+#bigStart{position:fixed;inset:0;z-index:50;border-radius:0;font-size:32px;font-weight:700}
+.truth{font-size:20px;font-weight:650;line-height:1.35}
+.topicbar{max-width:720px;margin:0 auto;padding:8px 16px 0}
+.field{display:block;margin:0 0 14px}
+.field span{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.field input,.field textarea,.field select{width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.field textarea{min-height:110px;resize:vertical}
+.field textarea.short{min-height:64px}
+.iconbtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;min-width:40px;min-height:40px;font:inherit;font-size:18px}
+.sync{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.sync.ok{color:var(--good)} .sync.err{color:var(--accent)}
+.list .sub{display:block;color:var(--muted);font-size:14px}
+.list .ref{display:block}
+.topicrow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.btn.danger{color:var(--accent)}
+.empty{text-align:center;padding:28px 16px}
+code{background:var(--soft);padding:1px 5px;border-radius:5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Verse Memory</h1>
+  <span id="syncPill" class="sync hidden"></span>
+  <span id="progressPill" class="badge"></span>
+  <button class="iconbtn" id="addBtn" aria-label="Add a verse" title="Add a verse">＋</button>
+  <button class="iconbtn" id="settingsBtn" aria-label="Settings and sync" title="Settings and sync">⚙</button>
+</header>
+<nav class="tabs" role="tablist" id="tabs">
+  <button role="tab" data-tab="read" aria-selected="true">Read</button>
+  <button role="tab" data-tab="recap" aria-selected="false">Recap</button>
+  <button role="tab" data-tab="practice" aria-selected="false">Practise</button>
+</nav>
+<div class="topicbar hidden" id="topicBar">
+  <div class="row">
+    <label class="muted" for="topicSel">Topic</label>
+    <select id="topicSel" class="grow"></select>
+  </div>
+</div>
+
+<main id="app">
+  <!-- READ -->
+  <section id="tab-read">
+    <div class="card empty hidden" id="emptyCard">
+      <div class="q" style="margin-bottom:8px">No verses yet</div>
+      <p class="muted">Add your first verse to start memorising. If you've already set up sync on another device, connect this one in Settings.</p>
+      <div class="row" style="justify-content:center">
+        <button class="btn primary" id="emptyAdd">＋ Add a verse</button>
+        <button class="btn" id="emptySync">Set up sync</button>
+      </div>
+    </div>
+    <div id="readCards">
+      <div class="card" id="cardT">
+        <div class="label"><span>Truth summary</span><button class="btn small" data-say="t">▶ Truth</button></div>
+        <div class="truth" id="tText"></div>
+      </div>
+      <div class="card" id="cardV">
+        <div class="label"><span class="ref" id="refText"></span><button class="btn small" data-say="v">▶ Verse</button></div>
+        <div class="verse a" id="vText"></div>
+        <div class="row spread" style="margin-top:10px">
+          <span class="muted" id="topicNote"></span>
+          <button class="btn small" id="editBtn">Edit</button>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn" id="prevBtn">◀ Previous</button>
+        <button class="btn grow" id="markKnown">Mark as known</button>
+        <button class="btn" id="nextBtn">Next ▶</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RECAP -->
+  <section id="tab-recap" class="hidden">
+    <p class="muted">Tap any verse to go over it again.</p>
+    <div class="card list" id="recapList"></div>
+  </section>
+
+  <!-- PRACTISE -->
+  <section id="tab-practice" class="hidden">
+    <div class="card">
+      <div class="row">
+        <label class="muted" for="pOrder">Order</label>
+        <select id="pOrder" class="grow">
+          <option value="weighted">Mixed (needs work comes up more)</option>
+          <option value="random">Random</option>
+          <option value="order">In order</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label class="muted" for="quizPool">Ask from</label>
+        <select id="quizPool" class="grow">
+          <option value="all">All verses</option>
+          <option value="notyet">Ones I don't know yet</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label class="muted" for="pRate">Speed</label>
+        <input type="range" id="pRate" min="0.5" max="1.6" step="0.1" value="1">
+        <span id="pRateVal" class="muted" style="min-width:3em">1.0×</span>
+      </div>
+      <details style="margin-top:8px">
+        <summary class="muted">More options</summary>
+        <label class="opt">Prompt me with
+          <select id="pPrompt"><option value="truth">the Truth summary (when there is one)</option><option value="ref">the reference</option></select></label>
+        <label class="opt"><input type="checkbox" id="pReadBack"> Read the verse aloud when I miss something</label>
+        <label class="opt"><input type="checkbox" id="pAuto"> Hands-free: mark it for me and go on to the next verse</label>
+        <label class="opt">Stop listening after
+          <select id="pSilence"><option value="3">3</option><option value="4">4</option><option value="6">6</option><option value="8">8</option></select>
+          seconds of silence</label>
+      </details>
+    </div>
+    <div class="card" id="quizCard">
+      <div class="label"><span class="qnum" id="quizNum"></span><span id="quizScore" class="badge"></span></div>
+      <div class="q" id="quizQ"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn primary grow big" id="pStart">▶ Start</button>
+        <button class="btn hidden" id="pDone">✓ Done</button>
+        <button class="btn hidden" id="pStop">■ Stop</button>
+      </div>
+      <div id="pStatus" class="muted" style="margin-top:10px"></div>
+      <div id="quizHeard" class="hidden" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn small" id="quizReveal">Show verse</button>
+        <button class="btn small" id="pSkip">Skip ▶</button>
+      </div>
+      <div id="quizAnswer" class="hidden" style="margin-top:14px">
+        <div id="plainAnswer">
+          <p class="ref" id="quizRef" style="margin:0 0 2px"></p>
+          <div class="verse a" id="quizV"></div>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn" id="quizNotYet">Needs work</button>
+          <button class="btn primary grow" id="quizGotIt">Got it</button>
+        </div>
+      </div>
+    </div>
+    <p class="muted" id="micNote"></p>
+  </section>
+
+  <!-- ADD / EDIT VERSE -->
+  <section id="tab-edit" class="hidden">
+    <div class="card">
+      <div class="q" id="editTitle" style="margin-bottom:14px">Add a verse</div>
+      <label class="field"><span>Reference, e.g. Romans 8:28</span><input id="fRef" autocomplete="off"></label>
+      <label class="field"><span>Verse text</span><textarea id="fText"></textarea></label>
+      <label class="field"><span>Truth summary (optional)</span><textarea id="fTruth" class="short" placeholder="A short statement of the truth in this verse"></textarea></label>
+      <label class="field"><span>Topic (optional)</span><select id="fTopic"></select></label>
+      <p class="muted hidden" id="editMsg"></p>
+      <div class="row">
+        <button class="btn primary grow" id="saveVerse">Save</button>
+        <button class="btn" id="cancelEdit">Cancel</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn small danger hidden" id="deleteVerse">Delete this verse</button>
+      </div>
+    </div>
+    <details class="card">
+      <summary class="muted" style="margin:0">Manage topics</summary>
+      <div id="topicList" style="margin-top:8px"></div>
+      <button class="btn small" id="newTopicBtn" style="margin-top:10px">＋ New topic</button>
+    </details>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="hidden">
+    <div class="card">
+      <div class="q" style="margin-bottom:8px">Sync between devices</div>
+      <p class="muted" id="syncState"></p>
+      <div id="syncForm">
+        <p class="muted">Your verses and progress are kept in a file called <code>verses.json</code> in your GitHub repository. Each device needs a key once to read and save it. <a href="#" id="keyHelpLink">How to make a key</a></p>
+        <div class="hidden muted" id="keyHelp">
+          <ol>
+            <li>On GitHub, open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Settings → Developer settings → Fine-grained tokens → Generate new token</a>.</li>
+            <li>Name it "Verse Memory" and pick an expiry (up to a year).</li>
+            <li>Under <strong>Repository access</strong>, choose <strong>Only select repositories</strong> and pick <strong>Verse-Memory</strong>.</li>
+            <li>Under <strong>Permissions → Repository permissions</strong>, set <strong>Contents</strong> to <strong>Read and write</strong>. Leave everything else alone.</li>
+            <li>Generate it, copy it, and paste it below. You can use the same key on each of your devices.</li>
+          </ol>
+          <p>This key can only change that one repository. You can delete it on GitHub at any time.</p>
+        </div>
+        <label class="field"><span>Repository</span><input id="sRepo" value="DerekB925/Verse-Memory" autocomplete="off"></label>
+        <label class="field"><span>Key</span><input id="sToken" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+        <button class="btn primary" id="connectBtn">Connect</button>
+      </div>
+      <div class="row hidden" id="syncConnected">
+        <button class="btn" id="syncNow">Sync now</button>
+        <button class="btn danger" id="disconnectBtn">Disconnect this device</button>
+      </div>
+      <p class="muted" id="syncMsg"></p>
+    </div>
+    <div class="card">
+      <div class="q" style="margin-bottom:8px">Backup</div>
+      <p class="muted">Save a copy of all your verses, topics and progress as a file, or bring one back in. Restoring adds any missing verses and keeps the ones you have.</p>
+      <div class="row">
+        <button class="btn" id="backupBtn">Download backup</button>
+        <label class="btn" style="display:inline-flex;align-items:center">Restore from file
+          <input type="file" id="restoreFile" accept=".json,application/json" style="display:none"></label>
+      </div>
+    </div>
+    <button class="btn" id="closeSettings">◀ Back</button>
+  </section>
+</main>
+
+<div class="controls" id="controls">
+  <div class="inner">
+    <div class="row">
+      <button class="btn primary grow big" id="playAll">▶ Play</button>
+      <button class="btn" id="stopBtn">■ Stop</button>
+      <button class="btn" id="gearBtn" aria-label="Speed and voice" aria-expanded="false">⚙</button>
+    </div>
+    <div class="row">
+      <select id="whatSel" class="half" aria-label="What to play">
+        <option value="t">Truth summary</option>
+        <option value="v">Verse and reference</option>
+        <option value="tv">Truth, then verse</option>
+      </select>
+      <select id="howSel" class="half" aria-label="How to play">
+        <option value="once">Once</option>
+        <option value="repeat">On repeat</option>
+        <option value="pieces">In pieces</option>
+        <option value="timed">Timed pieces</option>
+      </select>
+    </div>
+    <div class="row hidden" id="pieceRow">
+      <button class="btn" id="piecePrev" aria-label="Previous piece">◀</button>
+      <span class="grow" id="pieceLabel" style="text-align:center"></span>
+      <button class="btn" id="pieceNext" aria-label="Next piece">▶</button>
+      <select id="pieceTime" class="hidden" aria-label="Time on each piece">
+        <option value="30">30 s each</option><option value="60">1 min each</option><option value="120">2 min each</option>
+        <option value="180">3 min each</option><option value="300">5 min each</option>
+      </select>
+    </div>
+    <div class="row hidden" id="gearRow">
+      <label class="muted" for="rate">Speed</label>
+      <input type="range" id="rate" min="0.5" max="1.6" step="0.1" value="1">
+      <span id="rateVal" class="muted" style="min-width:3em">1.0×</span>
+      <select id="voiceSel" style="max-width:40%"></select>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const EMPTY = () => ({ version: 1, topics: [], verses: [], progress: {} });
+
+  // ---------- data: kept on this device, and in GitHub when sync is set up ----------
+  const DATA_KEY = 'vm-data-v1', PEND_KEY = 'vm-pending-v1', SYNC_KEY = 'vm-sync-v1', STATE_KEY = 'vm-state-v1';
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch(e){ return d; } };
+  const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
+
+  let data = Object.assign(EMPTY(), load(DATA_KEY, {}));
+  let pending = load(PEND_KEY, []);
+  let sync = load(SYNC_KEY, null);       // { repo, token }
+
+  // Every change is a small "op". It's applied here at once, and replayed onto the
+  // latest copy in GitHub when saving, so changes from two devices don't overwrite each other.
+  function applyOp(d, op){
+    if (op.t === 'verse'){
+      const i = d.verses.findIndex(v => v.id === op.v.id);
+      if (i >= 0) d.verses[i] = op.v; else d.verses.push(op.v);
+    } else if (op.t === 'delVerse'){
+      d.verses = d.verses.filter(v => v.id !== op.id); delete d.progress[op.id];
+    } else if (op.t === 'topic'){
+      const i = d.topics.findIndex(t => t.id === op.topic.id);
+      if (i >= 0) d.topics[i] = op.topic; else d.topics.push(op.topic);
+    } else if (op.t === 'delTopic'){
+      d.topics = d.topics.filter(t => t.id !== op.id);
+      d.verses.forEach(v => { if (v.topic === op.id) v.topic = ''; });
+    } else if (op.t === 'progress'){
+      d.progress[op.id] = op.p;
+    } else if (op.t === 'merge'){   // add anything missing (first sync, or restoring a backup)
+      const m = op.data || {};
+      (m.topics || []).forEach(t => { if (!d.topics.some(x => x.id === t.id)) d.topics.push(t); });
+      (m.verses || []).forEach(v => { if (!d.verses.some(x => x.id === v.id)) d.verses.push(v); });
+      Object.entries(m.progress || {}).forEach(([k, p]) => { if (!d.progress[k]) d.progress[k] = p; });
+    }
+    return d;
+  }
+  function change(op){
+    applyOp(data, op); pending.push(op);
+    store(DATA_KEY, data); store(PEND_KEY, pending);
+    refresh();
+    pushSoon();
+  }
+
+  // ----- GitHub -----
+  const b64enc = s => { const b = new TextEncoder().encode(s); let r = ''; for (let i = 0; i < b.length; i += 0x8000) r += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(r); };
+  const b64dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
+  const api = () => `https://api.github.com/repos/${sync.repo}/contents/verses.json`;
+  const headers = () => ({ Authorization: 'Bearer ' + sync.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' });
+  async function ghGet(){
+    const r = await fetch(api() + '?t=' + Date.now(), { headers: headers(), cache: 'no-store' });
+    if (r.status === 404) return { data: EMPTY(), sha: null };
+    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'key' : 'http ' + r.status);
+    const j = await r.json();
+    return { data: Object.assign(EMPTY(), JSON.parse(b64dec(j.content))), sha: j.sha };
+  }
+  async function ghPut(d, sha){
+    const body = { message: 'Update verses', content: b64enc(JSON.stringify(d, null, 1) + '\n') };
+    if (sha) body.sha = sha;
+    const r = await fetch(api(), { method: 'PUT', headers: headers(), body: JSON.stringify(body) });
+    if (r.status === 409 || r.status === 422) return false;   // someone else saved first: try again
+    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'key' : 'http ' + r.status);
+    return true;
+  }
+  let syncing = false, again = false, pushTimer = null;
+  function pushSoon(){ if (!sync) return; clearTimeout(pushTimer); pushTimer = setTimeout(syncNow, 800); }
+  function syncPill(text, cls){
+    const p = $('syncPill');
+    p.classList.toggle('hidden', !sync); p.className = 'sync' + (cls ? ' ' + cls : '') + (sync ? '' : ' hidden');
+    p.textContent = text;
+  }
+  // Fetch the latest, replay any unsaved changes onto it, and save if there were any.
+  async function syncNow(){
+    if (!sync) return;
+    if (syncing){ again = true; return; }
+    syncing = true; syncPill('Syncing…');
+    try {
+      for (let tries = 0; tries < 4; tries++){
+        const { data: remote, sha } = await ghGet();
+        const sent = pending.slice();
+        sent.forEach(op => applyOp(remote, op));
+        if (sent.length || !sha){
+          if (!(await ghPut(remote, sha))) continue;
+        }
+        pending = pending.slice(sent.length);
+        pending.forEach(op => applyOp(remote, op));
+        data = remote; store(DATA_KEY, data); store(PEND_KEY, pending);
+        break;
+      }
+      syncPill(pending.length ? 'Not saved yet' : 'Synced', pending.length ? '' : 'ok');
+      refresh();
+    } catch(e){
+      if (e.message === 'key') syncPill('Sync key problem', 'err');
+      else syncPill(navigator.onLine === false ? 'Offline' : 'Sync failed', 'err');
+      $('syncMsg').textContent = e.message === 'key'
+        ? 'GitHub didn’t accept the key. Check it has Contents read and write access to this repository, and hasn’t expired.'
+        : 'Couldn’t reach GitHub. Your changes are kept on this device and will be saved next time.';
+    } finally {
+      syncing = false;
+      if (again){ again = false; syncNow(); }
+    }
+  }
+  window.addEventListener('online', () => syncNow());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+
+  // ---------- view state (this device only) ----------
+  const defaults = { topic: '', current: '', rate: 1, voice: '', what: 'tv', how: 'once', pieceTime: 60, practice: {} };
+  const state = Object.assign({}, defaults, load(STATE_KEY, {}));
+  const save = () => store(STATE_KEY, state);
+
+  const topicName = id => (data.topics.find(t => t.id === id) || {}).name || '';
+  const sortedTopics = () => data.topics.slice().sort((a, b) => a.name.localeCompare(b.name));
+  // The verses on show, following the topic filter.
+  function list(){
+    if (state.topic && !data.topics.some(t => t.id === state.topic)) state.topic = '';
+    return state.topic ? data.verses.filter(v => v.topic === state.topic) : data.verses.slice();
+  }
+  const prog = id => data.progress[id] || {};
+
+  // ---------- speech ----------
+  const synth = window.speechSynthesis;
+  let voices = [], playToken = 0;
+  function loadVoices(){
+    if (!synth) return;
+    voices = synth.getVoices().filter(v => /^en/i.test(v.lang));
+    const sel = $('voiceSel');
+    sel.innerHTML = '';
+    if (!voices.length){ sel.innerHTML = '<option value="">Default voice</option>'; return; }
+    voices.forEach(v => {
+      const o = document.createElement('option');
+      o.value = v.name; o.textContent = v.name.replace(/^(Microsoft|Google)\s*/,'');
+      sel.appendChild(o);
+    });
+    const pick = voices.find(v=>v.name===state.voice) || voices.find(v=>/en-GB/i.test(v.lang)) || voices[0];
+    sel.value = pick.name;
+  }
+  if (synth){ loadVoices(); synth.onvoiceschanged = loadVoices; }
+
+  // "Romans 14:7–8" -> "Romans chapter 14, verses 7 to 8"
+  function spokenRef(ref){
+    return (ref||'').replace(/(\d+):(\d+)\s*[–-]\s*(\d+)/g, 'chapter $1, verses $2 to $3')
+                    .replace(/(\d+):(\d+)/g, 'chapter $1, verse $2')
+                    .replace(/[–-]/g,' to ');
+  }
+  function speak(text, el, rate){
+    return new Promise(resolve => {
+      if (!synth){ resolve(); return; }
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = rate || state.rate;
+      const v = voices.find(v=>v.name===state.voice);
+      if (v){ u.voice = v; u.lang = v.lang; } else { u.lang = 'en-GB'; }
+      if (el) el.classList.add('speaking');
+      const done = () => { if (el) el.classList.remove('speaking'); resolve(); };
+      u.onend = done; u.onerror = done;
+      synth.speak(u);
+    });
+  }
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+
+  // Split text into whole sentences (never mid-sentence); very short ones join the one before.
+  function sentences(text){
+    const raw = (text||'').split(/(?<=[.!?;:]["”’')\]]*)\s+(?=["“‘(\[]?[A-Z])/);
+    const out = [];
+    raw.forEach(t => { if (out.length && t.split(/\s+/).length < 4) out[out.length-1] += ' ' + t; else out.push(t); });
+    if (out.length > 1 && out[0].split(/\s+/).length < 4){ out[1] = out[0] + ' ' + out[1]; out.shift(); }
+    return out.filter(Boolean);
+  }
+
+  // ---------- read ----------
+  let viewing = 0;
+  const cur = () => list()[viewing];
+  function partsFor(item, which){
+    const out = [];
+    if (which.includes('t') && item.truth) out.push([item.truth, $('cardT')]);
+    if (which.includes('v')) out.push([`${spokenRef(item.ref)}. ${item.text}`, $('cardV')]);
+    return out;
+  }
+  // The truth is read once at the start; the verse is split into pieces, the reference with the first.
+  function piecesFor(item, which){
+    const pieces = [];
+    if (which.includes('v')) sentences(item.text).forEach((t, i) => pieces.push({
+      text: (i === 0 ? spokenRef(item.ref) + '. ' : '') + t, el: () => $('vText').children[i] }));
+    const header = which.includes('t') && item.truth && pieces.length ? item.truth : null;
+    if (!pieces.length) pieces.push({ text: item.truth || spokenRef(item.ref), el: () => $('cardT') });
+    return { header, pieces };
+  }
+  let pieceIndex = 0, pieceJumps = 0, piecesPlaying = false;
+  function showPiece(){
+    const item = cur(); if (!item) return;
+    const { pieces } = piecesFor(item, state.what);
+    if (pieceIndex >= pieces.length) pieceIndex = 0;
+    $('pieceLabel').textContent = `Piece ${pieceIndex + 1} of ${pieces.length}`;
+    document.querySelectorAll('.piece.current').forEach(e => e.classList.remove('current'));
+    const el = pieces[pieceIndex].el();
+    if (el && el.classList.contains('piece')) el.classList.add('current');
+  }
+  async function play(which, loop){
+    stop();
+    const token = ++playToken, item = cur(); if (!item) return;
+    do {
+      for (const [text, el] of partsFor(item, which)){
+        if (token !== playToken) return;
+        await speak(text, el); await pause(500);
+      }
+      if (!loop) break;
+      await pause(1200);
+    } while (token === playToken);
+  }
+  async function playPieces(timed){
+    stop();
+    const token = ++playToken, item = cur(); if (!item) return;
+    const { header, pieces } = piecesFor(item, state.what);
+    const live = () => token === playToken;
+    piecesPlaying = true;
+    if (timed){
+      if (header){ await speak(header, $('cardT')); await pause(500); }
+      for (const pc of pieces){ if (!live()) return; await speak(pc.text, pc.el()); }
+      if (!live()) return;
+      await pause(1200); pieceIndex = 0;
+    } else if (header){ await speak(header, $('cardT')); await pause(800); }
+    let started = Date.now();
+    while (live()){
+      showPiece();
+      const jumps = pieceJumps, pc = pieces[pieceIndex];
+      await speak(pc.text, pc.el());
+      if (!live()) return;
+      await pause(1000);
+      if (jumps !== pieceJumps){ started = Date.now(); continue; }
+      if (timed && Date.now() - started >= state.pieceTime * 1000){
+        pieceIndex = (pieceIndex + 1) % pieces.length; started = Date.now();
+      }
+    }
+  }
+  function stop(){
+    playToken++; piecesPlaying = false;
+    if (synth) synth.cancel();
+    document.querySelectorAll('.speaking').forEach(e=>e.classList.remove('speaking'));
+  }
+  function movePiece(d){
+    const item = cur(); if (!item) return;
+    const n = piecesFor(item, state.what).pieces.length;
+    pieceIndex = (pieceIndex + d + n) % n; pieceJumps++;
+    showPiece();
+    if (piecesPlaying && synth) synth.cancel();
+  }
+  $('piecePrev').onclick = () => movePiece(-1);
+  $('pieceNext').onclick = () => movePiece(1);
+  const playLabel = () => {
+    $('playAll').textContent = { once:'▶ Play', repeat:'🔁 Play on repeat', pieces:'🔁 Play in pieces', timed:'⏱ Play timed pieces' }[state.how];
+    const usesPieces = state.how === 'pieces' || state.how === 'timed';
+    $('pieceRow').classList.toggle('hidden', !usesPieces);
+    $('pieceTime').classList.toggle('hidden', state.how !== 'timed');
+    if (usesPieces) showPiece(); else document.querySelectorAll('.piece.current').forEach(e => e.classList.remove('current'));
+  };
+  $('playAll').onclick = () => {
+    if (state.how === 'once') play(state.what, false);
+    else if (state.how === 'repeat') play(state.what, true);
+    else { if (state.how === 'timed') pieceIndex = 0; playPieces(state.how === 'timed'); }
+  };
+  document.querySelectorAll('[data-say]').forEach(b => b.onclick = () => play(b.dataset.say, false));
+  $('stopBtn').onclick = stop;
+  $('gearBtn').onclick = () => {
+    const open = $('gearRow').classList.toggle('hidden') === false;
+    $('gearBtn').setAttribute('aria-expanded', open);
+  };
+  $('whatSel').value = state.what; $('howSel').value = state.how; $('pieceTime').value = String(state.pieceTime);
+  $('whatSel').onchange = e => { stop(); state.what = e.target.value; pieceIndex = 0; save(); playLabel(); };
+  $('howSel').onchange = e => { stop(); state.how = e.target.value; pieceIndex = 0; save(); playLabel(); };
+  $('pieceTime').onchange = e => { state.pieceTime = Number(e.target.value); save(); };
+  $('rate').value = state.rate;
+  const showRate = () => $('rateVal').textContent = Number(state.rate).toFixed(1) + '×';
+  showRate();
+  $('rate').oninput = e => { state.rate = Number(e.target.value); showRate(); save(); };
+  $('voiceSel').onchange = e => { state.voice = e.target.value; save(); };
+
+  function renderRead(){
+    const L = list();
+    const i = L.findIndex(v => v.id === state.current);
+    viewing = i >= 0 ? i : Math.min(viewing, Math.max(0, L.length - 1));
+    const item = L[viewing];
+    $('emptyCard').classList.toggle('hidden', !!item);
+    $('readCards').classList.toggle('hidden', !item);
+    $('controls').classList.toggle('hidden', !item || currentTab !== 'read');
+    if (!item){
+      $('emptyCard').querySelector('.q').textContent = data.verses.length ? 'No verses in this topic yet' : 'No verses yet';
+      $('progressPill').textContent = '';
+      $('progressPill').classList.add('hidden');
+      return;
+    }
+    $('cardT').classList.toggle('hidden', !item.truth);
+    $('tText').textContent = item.truth || '';
+    $('refText').textContent = item.ref;
+    $('vText').innerHTML = '';
+    sentences(item.text).forEach(t => {
+      const sp = document.createElement('span'); sp.className = 'piece'; sp.textContent = t + ' '; $('vText').appendChild(sp); });
+    $('topicNote').textContent = item.topic ? 'Topic: ' + topicName(item.topic) : '';
+    pieceIndex = 0; playLabel();
+    $('prevBtn').disabled = viewing === 0;
+    $('nextBtn').disabled = viewing === L.length - 1;
+    const p = prog(item.id);
+    $('markKnown').textContent = p.known ? '✓ Known' : 'Mark as known';
+    const known = L.filter(v => prog(v.id).known).length;
+    $('progressPill').textContent = `${viewing + 1} of ${L.length} · ${known} known`;
+    $('progressPill').classList.toggle('hidden', !['read','recap','practice'].includes(currentTab));
+  }
+  function go(i){
+    stop();
+    const L = list();
+    viewing = Math.max(0, Math.min(L.length - 1, i));
+    state.current = L[viewing] ? L[viewing].id : ''; save();
+    renderRead();
+  }
+  $('prevBtn').onclick = () => go(viewing - 1);
+  $('nextBtn').onclick = () => go(viewing + 1);
+  $('markKnown').onclick = () => {
+    const item = cur(); if (!item) return;
+    const p = Object.assign({}, prog(item.id)); p.known = !p.known; p.at = Date.now();
+    change({ t: 'progress', id: item.id, p });
+  };
+  $('editBtn').onclick = () => { const item = cur(); if (item) openEditor(item); };
+
+  // ---------- recap ----------
+  function renderRecap(){
+    const box = $('recapList'); box.innerHTML = '';
+    const L = list();
+    if (!L.length){ box.innerHTML = '<p class="muted" style="margin:0">No verses here yet. Tap ＋ to add one.</p>'; return; }
+    L.forEach((v, i) => {
+      const b = document.createElement('button');
+      b.innerHTML = '<span class="n"></span><span class="grow"><span class="ref"></span><span class="sub"></span></span>';
+      b.querySelector('.n').textContent = i + 1;
+      b.querySelector('.ref').textContent = v.ref;
+      b.querySelector('.sub').textContent = v.truth || (v.text.split(/\s+/).slice(0, 9).join(' ') + '…');
+      const p = prog(v.id);
+      if (p.known || p.pct != null){
+        const badge = document.createElement('span');
+        badge.className = 'badge' + (p.known ? ' known' : '');
+        badge.textContent = p.known ? 'known' : p.pct + '%';
+        b.appendChild(badge);
+      }
+      b.onclick = () => { state.current = v.id; save(); showTab('read'); };
+      box.appendChild(b);
+    });
+  }
+
+  // ---------- practise ----------
+  // Like learning with a partner: the app gives you the truth (or the reference),
+  // you say the verse out loud, and it marks you.
+  const P = Object.assign({ order:'weighted', pool:'all', prompt:'truth', readBack:true, auto:false, silence:4, rate:1 }, state.practice);
+  const saveP = () => { state.practice = P; save(); };
+  $('pOrder').value = P.order; $('quizPool').value = P.pool; $('pPrompt').value = P.prompt;
+  $('pReadBack').checked = P.readBack; $('pAuto').checked = P.auto; $('pSilence').value = String(P.silence);
+  $('pRate').value = P.rate;
+  const showPRate = () => $('pRateVal').textContent = Number(P.rate).toFixed(1) + '×';
+  showPRate();
+  $('pRate').oninput = e => { P.rate = Number(e.target.value); showPRate(); saveP(); };
+  $('pOrder').onchange = e => { P.order = e.target.value; saveP(); nextQuiz(true); };
+  $('quizPool').onchange = e => { P.pool = e.target.value; saveP(); nextQuiz(true); };
+  $('pPrompt').onchange = e => { P.prompt = e.target.value; saveP(); nextQuiz(true); };
+  $('pReadBack').onchange = e => { P.readBack = e.target.checked; saveP(); };
+  $('pAuto').onchange = e => { P.auto = e.target.checked; saveP(); };
+  $('pSilence').onchange = e => { P.silence = Number(e.target.value); saveP(); };
+  const say = (text, el) => speak(text, el, P.rate);
+
+  let quizItem = null, last = '', score = { right:0, asked:0 }, flow = 0, lastPct = null;
+  function pool(){
+    const L = list();
+    const p = P.pool === 'notyet' ? L.filter(v => !prog(v.id).known) : L;
+    return p.length ? p : L;
+  }
+  const usesTruth = item => P.prompt === 'truth' && !!item.truth;
+  function setButtons(mode){   // idle | busy | listening
+    $('pStart').classList.toggle('hidden', mode !== 'idle');
+    $('pDone').classList.toggle('hidden', mode !== 'listening');
+    $('pStop').classList.toggle('hidden', mode === 'idle');
+  }
+  function status(html){ $('pStatus').innerHTML = html; }
+  function showQuiz(){
+    const item = quizItem;
+    $('quizCard').classList.toggle('hidden', !item);
+    if (!item){ status(''); return; }
+    const L = list();
+    $('quizNum').textContent = usesTruth(item) ? 'Truth summary' : 'Reference';
+    $('quizQ').textContent = usesTruth(item) ? item.truth : item.ref;
+    $('quizRef').textContent = item.ref;
+    $('quizV').textContent = item.text;
+    $('quizScore').textContent = score.asked ? `${score.right} of ${score.asked}` : `${L.length} verse${L.length === 1 ? '' : 's'}`;
+  }
+  function nextQuiz(stay){
+    endFlow();
+    ['quizGotIt','quizNotYet'].forEach(id => $(id).classList.remove('suggest'));
+    $('plainAnswer').classList.remove('hidden');
+    $('quizAnswer').classList.add('hidden'); $('quizHeard').classList.add('hidden');
+    status(''); lastPct = null;
+    const p = pool();
+    if (!p.length){ quizItem = null; showQuiz(); return; }
+    if (stay && quizItem && p.some(v => v.id === quizItem.id)){ showQuiz(); return; }
+    if (P.order === 'order'){
+      const i = quizItem ? p.findIndex(v => v.id === quizItem.id) : -1;
+      quizItem = p[(i + 1) % p.length];
+    } else {
+      // Weighted: not known yet counts 3, a low last score adds more, known counts 1.
+      const w = v => { const g = prog(v.id); return P.order === 'random' ? 1 : (g.known ? 1 : 3) + (g.pct != null && g.pct < 70 ? 2 : 0); };
+      const choices = p.length > 1 ? p.filter(v => v.id !== last) : p;
+      let r = Math.random() * choices.reduce((s, v) => s + w(v), 0);
+      quizItem = choices.find(v => (r -= w(v)) < 0) || choices[choices.length - 1];
+    }
+    last = quizItem.id;
+    showQuiz();
+  }
+  $('quizReveal').onclick = () => $('quizAnswer').classList.remove('hidden');
+  $('pSkip').onclick = () => nextQuiz();
+  function mark(got){
+    if (!quizItem) return;
+    score.asked++; if (got) score.right++;
+    const p = Object.assign({}, prog(quizItem.id), { known: got, at: Date.now() });
+    if (lastPct != null) p.pct = lastPct;
+    p.tries = (p.tries || 0) + 1;
+    change({ t: 'progress', id: quizItem.id, p });
+    nextQuiz();
+  }
+  $('quizGotIt').onclick = () => mark(true);
+  $('quizNotYet').onclick = () => mark(false);
+
+  // ----- listening -----
+  // Works only where the browser supports it; on most phones it needs internet.
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) $('micNote').textContent = 'This browser can’t listen, so answer out loud and use Show verse to check yourself.';
+
+  let rec = null, listening = false, listenId = 0, finishListen = null;
+  // Listen until Done is tapped or there's a few seconds of silence. Resolves with what was heard.
+  function listen(prompt){
+    return new Promise(resolve => {
+      if (!SR){ resolve(null); return; }
+      const myId = ++listenId;
+      let committed = '', session = '', heardAny = false, lastHeard = Date.now(), started = Date.now();
+      listening = true; setButtons('listening');
+      const show = () => status('<span class="verdict">🎤 Listening…</span> ' + prompt +
+        (committed || session ? '<p class="muted">' + escapeHtml((committed + ' ' + session).trim()) + '</p>' : ''));
+      show();
+      const finish = () => {
+        if (!listening || myId !== listenId) return;
+        listening = false; clearInterval(timer);
+        try { rec.stop(); } catch(e){}
+      };
+      finishListen = finish;
+      const timer = setInterval(() => {
+        const quiet = Date.now() - lastHeard;
+        if ((heardAny && quiet > P.silence * 1000) || (!heardAny && Date.now() - started > 15000)) finish();
+      }, 300);
+      const startRec = () => {
+        rec = new SR();
+        rec.lang = 'en-GB'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+        rec.onresult = e => {
+          const parts = [];   // some Android phones repeat earlier words in each result: keep the longest
+          for (let i = 0; i < e.results.length; i++){
+            const cur = e.results[i][0].transcript.trim(), prev = parts[parts.length-1];
+            if (prev && cur.toLowerCase().startsWith(prev.toLowerCase())) parts[parts.length-1] = cur;
+            else if (cur) parts.push(cur);
+          }
+          const next = parts.join(' ');
+          if (next !== session){ session = next; heardAny = true; lastHeard = Date.now(); show(); }
+        };
+        rec.onerror = e => {
+          if (e.error === 'no-speech' && listening) return;
+          if (e.error === 'network') status('Listening needs an internet connection on this phone. Use Show verse to check yourself.');
+          else if (e.error === 'not-allowed') status('The microphone is blocked. Allow it for this site in your browser’s settings.');
+          listening = false; clearInterval(timer);
+        };
+        rec.onend = () => {
+          if (myId !== listenId){ return; }
+          committed = (committed + ' ' + session).trim(); session = '';
+          if (listening){ try { startRec(); return; } catch(e){} }   // phone stopped by itself: carry on
+          clearInterval(timer);
+          resolve(committed);
+        };
+        rec.start();
+      };
+      try { startRec(); } catch(e){ listening = false; clearInterval(timer); resolve(null); }
+    });
+  }
+  $('pDone').onclick = () => finishListen && finishListen();
+  function escapeHtml(s){ const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+  // ----- marking -----
+  const SAME = { saviour:'savior', honour:'honor', neighbour:'neighbor', neighbours:'neighbors',
+    behaviour:'behavior', favour:'favor', practise:'practice', judgement:'judgment', ok:'okay',
+    '1':'one','2':'two','3':'three','4':'four','5':'five','6':'six','7':'seven','8':'eight','9':'nine','10':'ten',
+    '1st':'first','2nd':'second','3rd':'third','4th':'fourth','5th':'fifth',
+    '6th':'sixth','7th':'seventh','8th':'eighth','9th':'ninth','10th':'tenth', psalms:'psalm' };
+  const norm = w => { w = w.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9']/g,'').replace(/'s$/,'s').replace(/'/g,''); return SAME[w] || w; };
+  const tokens = (s, sec) => (s||'').split(/[\s–—-]+/).map(t => ({ show:t, key:norm(t), sec })).filter(t => t.key);
+  function close(a, b){
+    if (a === b) return true;
+    if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+    let i = 0, j = 0, edits = 0;   // allow one letter different for longer words
+    while (i < a.length && j < b.length){
+      if (a[i] === b[j]){ i++; j++; continue; }
+      if (++edits > 1) return false;
+      if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return edits + (a.length - i) + (b.length - j) <= 1;
+  }
+  // Line up what was said against the text, in order (longest common subsequence).
+  function align(target, said){
+    const n = target.length, m = said.length;
+    const L = Array.from({length:n+1}, () => new Uint16Array(m+1));
+    for (let i = n-1; i >= 0; i--) for (let j = m-1; j >= 0; j--)
+      L[i][j] = close(target[i].key, said[j].key) ? L[i+1][j+1] + 1 : Math.max(L[i+1][j], L[i][j+1]);
+    const ops = []; let i = 0, j = 0, sec = target.length ? target[0].sec : 'a';
+    while (i < n || j < m){
+      if (i < n && j < m && close(target[i].key, said[j].key)){ sec = target[i].sec; ops.push({t:'ok', w:target[i].show, sec}); i++; j++; }
+      else if (j < m && (i >= n || L[i][j+1] >= L[i+1][j])){ ops.push({t:'extra', w:said[j].show, sec}); j++; }
+      else { sec = target[i].sec; ops.push({t:'miss', w:target[i].show, sec}); i++; }
+    }
+    return ops;
+  }
+  // Number words the phone might write out instead of digits.
+  const NUMW = { one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,
+    thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,
+    first:1, second:2 };
+  const FILLER = new Set(['chapter','chapters','verse','verses','to','through','and','colon','v','vs','dash','book','of','the']);
+  // Find the reference ("Romans 14:7–8") in what was said, mark it, and take it out of the words.
+  function findRef(ref, said){
+    const m = ref.match(/^((?:\d\s*)?[A-Za-z ]+?)\s*(\d.*)$/);
+    if (!m) return { ok:false, said };
+    const bookWords = tokens(m[1].replace(/^\d\s*/,'')).map(t => t.key);
+    const nums = (m[2].match(/\d+/g) || []).map(Number);
+    const bookLast = bookWords[bookWords.length - 1];
+    for (let j = 0; j < said.length; j++){
+      if (!close(said[j].key, bookLast) && !(bookLast === 'psalm' && said[j].key.startsWith('psalm'))) continue;
+      // read the numbers that follow
+      const got = []; let k = j + 1, compound = null, end = j + 1;   // end: just after the last number, so a verse starting "And…" keeps its first word
+      while (k < said.length && k <= j + 14){
+        const key = said[k].key, raw = said[k].show.toLowerCase();
+        const digits = raw.match(/\d+/g);
+        if (digits){ got.push(...digits.map(Number)); k++; end = k; continue; }
+        if (key in NUMW){
+          const v = NUMW[key];
+          if (compound !== null && v < 10 && compound % 10 === 0){ got[got.length-1] = compound + v; compound = null; }
+          else { got.push(v); compound = v >= 20 ? v : null; }
+          k++; end = k; continue;
+        }
+        if (FILLER.has(key)){ compound = null; k++; continue; }
+        break;
+      }
+      let ni = 0; for (const g of got) if (ni < nums.length && g === nums[ni]) ni++;
+      const start = (j > 0 && (/^\d$/.test(said[j-1].key) || ['first','second','one','two'].includes(said[j-1].key))) ? j - 1 : j;
+      return { ok: ni === nums.length, said: said.slice(0, start).concat(said.slice(end)), heardRef: said.slice(start, end).map(t => t.show).join(' ') };
+    }
+    return { ok:false, said };
+  }
+
+  function markVerse(heard, item){
+    const all = tokens(heard, 'x');
+    const r = findRef(item.ref, all);
+    const ops = align(tokens(item.text, 'v'), r.said);
+    const ok = ops.filter(o => o.t === 'ok').length, missed = ops.filter(o => o.t === 'miss').length;
+    const pc = (a, b) => b ? Math.round(100 * a / b) : 100;
+    const withRef = usesTruth(item);
+    // The reference counts as the book name plus each number in it.
+    const refUnits = withRef ? 1 + (item.ref.replace(/^\d\s*/,'').match(/\d+/g) || []).length : 0;
+    const refOk = withRef ? r.ok : true;
+    return { ops, withRef, refOk, heardRef: r.heardRef, pct: pc(ok + (withRef && r.ok ? refUnits : 0), ok + missed + refUnits) };
+  }
+  function showMarking(heard, res, item){
+    const out = $('quizHeard');
+    const grade = pct => pct >= 90 ? 'good' : pct >= 60 ? 'mid' : 'low';
+    out.innerHTML = '';
+    const key = document.createElement('div');
+    key.className = 'muted'; key.style.margin = '0 0 6px';
+    key.innerHTML = '<span class="miss">highlighted</span> = missed &nbsp; <span class="extra">crossed out</span> = not in the verse';
+    const wrap = document.createElement('div'); wrap.className = 'part';
+    const h = document.createElement('div'); h.className = 'verdict ' + grade(res.pct);
+    h.textContent = (res.withRef ? 'Verse and reference: ' : 'Verse: ') + (res.pct === 100 ? 'Word-perfect 🎉' : res.pct + '%');
+    wrap.appendChild(h);
+    const rl = document.createElement('div'); rl.className = 'ref'; rl.style.margin = '6px 0';
+    rl.textContent = res.withRef
+      ? (res.refOk ? '✓ ' : '✗ ') + item.ref + (res.refOk ? '' : (res.heardRef ? '  (I heard “' + res.heardRef + '”)' : '  (I didn’t hear it)'))
+      : item.ref;
+    if (!res.refOk) rl.classList.add('miss');
+    const body = document.createElement('div'); body.className = 'verse a diff';
+    res.ops.forEach(o => {
+      const sp = document.createElement('span'); sp.className = o.t; sp.textContent = o.w;
+      body.appendChild(sp); body.appendChild(document.createTextNode(' '));
+    });
+    wrap.append(rl, body);
+    const det = document.createElement('details');
+    det.innerHTML = '<summary class="muted">What I heard</summary>';
+    const p = document.createElement('p'); p.textContent = heard || '(nothing)'; det.appendChild(p);
+    out.append(key, wrap, det);
+    out.classList.remove('hidden');
+    $('quizAnswer').classList.remove('hidden');
+    $('plainAnswer').classList.add('hidden');
+    const good = res.pct >= 90 && res.refOk;
+    $('quizGotIt').classList.toggle('suggest', good);
+    $('quizNotYet').classList.toggle('suggest', !good);
+  }
+
+  // ----- the practice conversation -----
+  function endFlow(){
+    flow++; stop();
+    if (listening){ listening = false; listenId++; try { rec.stop(); } catch(e){} }
+    setButtons('idle'); releaseWake();
+  }
+  $('pStop').onclick = () => { endFlow(); status('Stopped. Tap <strong>Start</strong> to go again.'); };
+  async function runPractice(){
+    if (!quizItem) return;
+    const my = ++flow, alive = () => my === flow;
+    setButtons('busy'); keepAwake();
+    $('quizHeard').classList.add('hidden'); $('quizAnswer').classList.add('hidden'); $('plainAnswer').classList.remove('hidden');
+    const item = quizItem, withRef = usesTruth(item);
+    status('<span class="verdict">🔊 Asking…</span>');
+    await say(withRef ? item.truth : spokenRef(item.ref), $('quizCard'));
+    if (!alive()) return;
+    if (!SR){ setButtons('idle'); status('Say it out loud, then tap <strong>Show verse</strong>.'); return; }
+    const heard = await listen(withRef ? 'Say the reference and the verse.' : 'Say the verse.');
+    if (!alive()) return;
+    if (heard === null){ setButtons('idle'); return; }
+    if (!heard){ setButtons('idle'); status('I didn’t hear anything. Tap <strong>Start</strong> to try again.'); return; }
+    setButtons('busy');
+    const res = markVerse(heard, item); lastPct = res.pct;
+    showMarking(heard, res, item);
+    status('');
+    if (res.pct === 100){ await say('Word perfect. Well done!'); if (!alive()) return; }
+    else {
+      await say(`${res.pct} percent.` + (res.withRef && !res.refOk ? ' The reference wasn’t right.' : ''));
+      if (!alive()) return;
+      if (P.readBack){ await say(`It's ${spokenRef(item.ref)}. ${item.text}`, $('quizCard')); if (!alive()) return; }
+    }
+    if (P.auto){
+      status('Going on to the next verse…');
+      await pause(1500);
+      if (!alive()) return;
+      mark(res.pct >= 90 && res.refOk);
+      if (!alive()) return;
+      runPractice();
+      return;
+    }
+    setButtons('idle');
+    status('Tap <strong>Got it</strong> or <strong>Needs work</strong> to go on, or <strong>Start</strong> to try this one again.');
+  }
+  $('pStart').onclick = () => runPractice();
+
+  let wake = null;
+  async function keepAwake(){ try { if ('wakeLock' in navigator && !wake) wake = await navigator.wakeLock.request('screen'); } catch(e){} }
+  function releaseWake(){ try { wake && wake.release(); } catch(e){} wake = null; }
+
+  // ---------- add / edit a verse ----------
+  let editing = null, returnTab = 'read';
+  function fillTopicSelect(sel, value, extras){
+    sel.innerHTML = '';
+    const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
+    add('', extras.none);
+    sortedTopics().forEach(t => add(t.id, t.name));
+    if (extras.create) add('__new', '＋ New topic…');
+    sel.value = data.topics.some(t => t.id === value) ? value : '';
+  }
+  function newTopic(){
+    const name = (prompt('Name of the new topic') || '').trim();
+    if (!name) return null;
+    const existing = data.topics.find(t => t.name.toLowerCase() === name.toLowerCase());
+    if (existing) return existing.id;
+    const topic = { id: uid(), name };
+    change({ t: 'topic', topic });
+    return topic.id;
+  }
+  function openEditor(item){
+    if (currentTab !== 'edit' && currentTab !== 'settings') returnTab = currentTab;
+    editing = item || null;
+    $('editTitle').textContent = item ? 'Edit verse' : 'Add a verse';
+    $('fRef').value = item ? item.ref : '';
+    $('fText').value = item ? item.text : '';
+    $('fTruth').value = item ? (item.truth || '') : '';
+    fillTopicSelect($('fTopic'), item ? item.topic : state.topic, { none: 'No topic', create: true });
+    $('deleteVerse').classList.toggle('hidden', !item);
+    $('editMsg').classList.add('hidden');
+    renderTopicList();
+    showTab('edit');
+    if (!item) $('fRef').focus();
+  }
+  $('fTopic').onchange = e => {
+    if (e.target.value !== '__new') return;
+    const id = newTopic();
+    fillTopicSelect($('fTopic'), id || '', { none: 'No topic', create: true });
+  };
+  $('saveVerse').onclick = () => {
+    const ref = $('fRef').value.trim(), text = $('fText').value.trim().replace(/\s+/g, ' ');
+    if (!ref || !text){
+      $('editMsg').textContent = 'Please fill in the reference and the verse text.';
+      $('editMsg').classList.remove('hidden'); return;
+    }
+    const v = Object.assign({}, editing || { id: uid(), added: Date.now() },
+      { ref, text, truth: $('fTruth').value.trim(), topic: $('fTopic').value === '__new' ? '' : $('fTopic').value });
+    change({ t: 'verse', v });
+    if (!editing){
+      $('editMsg').textContent = `Saved ${ref}. Add another, or tap Cancel to go back.`;
+      $('editMsg').classList.remove('hidden');
+      $('fRef').value = ''; $('fText').value = ''; $('fTruth').value = ''; $('fRef').focus();
+      state.current = v.id; save();
+    } else { state.current = v.id; save(); showTab(returnTab); }
+  };
+  $('cancelEdit').onclick = () => showTab(returnTab);
+  $('deleteVerse').onclick = () => {
+    if (!editing || !confirm(`Delete ${editing.ref}? This can’t be undone.`)) return;
+    change({ t: 'delVerse', id: editing.id }); editing = null; showTab(returnTab);
+  };
+  function renderTopicList(){
+    const box = $('topicList'); box.innerHTML = '';
+    if (!data.topics.length){ box.innerHTML = '<p class="muted" style="margin:0">No topics yet.</p>'; return; }
+    sortedTopics().forEach(t => {
+      const row = document.createElement('div'); row.className = 'topicrow';
+      const n = document.createElement('span'); n.className = 'grow';
+      const count = data.verses.filter(v => v.topic === t.id).length;
+      n.textContent = `${t.name} (${count})`;
+      const ren = document.createElement('button'); ren.className = 'btn small'; ren.textContent = 'Rename';
+      ren.onclick = () => { const name = (prompt('New name', t.name) || '').trim(); if (name) change({ t: 'topic', topic: { id: t.id, name } }); };
+      const del = document.createElement('button'); del.className = 'btn small danger'; del.textContent = 'Delete';
+      del.onclick = () => { if (confirm(`Delete the topic “${t.name}”? Its verses are kept, just without a topic.`)) change({ t: 'delTopic', id: t.id }); };
+      row.append(n, ren, del); box.appendChild(row);
+    });
+  }
+  $('newTopicBtn').onclick = () => { newTopic(); };
+  $('addBtn').onclick = () => openEditor(null);
+  $('emptyAdd').onclick = () => openEditor(null);
+
+  // ---------- settings: sync and backup ----------
+  function renderSettings(){
+    $('syncForm').classList.toggle('hidden', !!sync);
+    $('syncConnected').classList.toggle('hidden', !sync);
+    $('syncState').textContent = sync
+      ? `This device is connected to ${sync.repo}. Changes save there automatically.`
+      : 'This device isn’t synced yet. Your verses are only on this device.';
+  }
+  $('keyHelpLink').onclick = e => { e.preventDefault(); $('keyHelp').classList.toggle('hidden'); };
+  $('connectBtn').onclick = async () => {
+    const repo = $('sRepo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, ''), token = $('sToken').value.trim();
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token){ $('syncMsg').textContent = 'Please fill in the repository (owner/name) and the key.'; return; }
+    sync = { repo, token };
+    $('syncMsg').textContent = 'Connecting…';
+    try { await ghGet(); }
+    catch(e){
+      sync = null;
+      $('syncMsg').textContent = e.message === 'key'
+        ? 'GitHub didn’t accept that key. Check it can read and write Contents in this repository.'
+        : 'Couldn’t reach GitHub (' + e.message + '). Check the repository name and your connection.';
+      return;
+    }
+    store(SYNC_KEY, sync);
+    // Anything already on this device is added to what's in GitHub.
+    if (data.verses.length || data.topics.length){ pending.push({ t: 'merge', data: JSON.parse(JSON.stringify(data)) }); store(PEND_KEY, pending); }
+    $('sToken').value = '';
+    $('syncMsg').textContent = 'Connected.';
+    renderSettings();
+    await syncNow();
+  };
+  $('syncNow').onclick = () => { $('syncMsg').textContent = ''; syncNow(); };
+  $('disconnectBtn').onclick = () => {
+    if (!confirm('Disconnect this device? Your verses stay on this device, but changes will no longer sync.')) return;
+    sync = null; localStorage.removeItem(SYNC_KEY); syncPill(''); $('syncMsg').textContent = ''; renderSettings();
+  };
+  $('backupBtn').onclick = () => {
+    const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'verse-memory-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  $('restoreFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (!Array.isArray(d.verses)) throw 0;
+      change({ t: 'merge', data: d });
+      $('syncMsg').textContent = `Restored. You now have ${data.verses.length} verses.`;
+    } catch(err){ alert('That file didn’t look like a Verse Memory backup.'); }
+    e.target.value = '';
+  };
+  $('settingsBtn').onclick = () => { if (currentTab !== 'edit' && currentTab !== 'settings') returnTab = currentTab; renderSettings(); showTab('settings'); };
+  $('emptySync').onclick = () => $('settingsBtn').onclick();
+  $('closeSettings').onclick = () => showTab(returnTab);
+
+  // ---------- tabs and topic filter ----------
+  let currentTab = 'read';
+  function renderTopicBar(){
+    const show = data.topics.length > 0 && ['read','recap','practice'].includes(currentTab);
+    $('topicBar').classList.toggle('hidden', !show);
+    fillTopicSelect($('topicSel'), state.topic, { none: 'All verses' });
+  }
+  $('topicSel').onchange = e => { state.topic = e.target.value; save(); quizItem = null; refresh(); if (currentTab === 'practice') nextQuiz(); };
+  function showTab(name){
+    currentTab = name;
+    document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
+    ['read','recap','practice','edit','settings'].forEach(t => $('tab-'+t).classList.toggle('hidden', t !== name));
+    $('tabs').classList.toggle('hidden', name === 'edit' || name === 'settings');
+    if (name !== 'practice') endFlow();
+    if (name !== 'read') stop();
+    if (name === 'practice' && !quizItem) nextQuiz();
+    refresh();
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+  // Redraw whatever is on screen after any change.
+  function refresh(){
+    renderTopicBar();
+    renderRead();
+    $('controls').classList.toggle('hidden', currentTab !== 'read' || !cur());
+    if (currentTab === 'recap') renderRecap();
+    if (currentTab === 'practice'){
+      if (quizItem) quizItem = data.verses.find(v => v.id === quizItem.id) || null;
+      if (!quizItem && list().length && !listening) nextQuiz(); else showQuiz();
+      if (!list().length) status('No verses here yet. Tap ＋ to add one.');
+    }
+    if (currentTab === 'edit') renderTopicList();
+    pad();
+  }
+  function pad(){ $('app').style.paddingBottom = ($('controls').classList.contains('hidden') ? 24 : $('controls').offsetHeight + 24) + 'px'; }
+  if (window.ResizeObserver) new ResizeObserver(pad).observe($('controls'));
+  showTab('read');
+  if (sync) syncNow();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+</script>
+</body>
+</html>
