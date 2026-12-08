@@ -217,8 +217,8 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
   <section id="tab-edit" class="hidden">
     <div class="card">
       <div class="q" id="editTitle" style="margin-bottom:14px">Add a verse</div>
-      <label class="field"><span>Reference, e.g. Romans 8:28</span><input id="fRef" autocomplete="off"></label>
-      <label class="field"><span>Verse text</span><textarea id="fText"></textarea></label>
+      <label class="field"><span>Reference, e.g. Romans 8:28 (leave empty for a statement to memorise)</span><input id="fRef" autocomplete="off"></label>
+      <label class="field"><span>Verse or statement text</span><textarea id="fText"></textarea></label>
       <label class="field"><span>Truth summary (optional)</span><textarea id="fTruth" class="short" placeholder="A short statement of the truth in this verse"></textarea></label>
       <label class="field"><span>Topic (optional)</span><select id="fTopic"></select></label>
       <p class="muted hidden" id="editMsg"></p>
@@ -243,18 +243,18 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
       <div class="q" style="margin-bottom:8px">Sync between devices</div>
       <p class="muted" id="syncState"></p>
       <div id="syncForm">
-        <p class="muted">Your verses and progress are kept in a file called <code>verses.json</code> in your GitHub repository. Each device needs a key once to read and save it. <a href="#" id="keyHelpLink">How to make a key</a></p>
+        <p class="muted">Your verses and progress are kept in a file called <code>verses.json</code> in a private GitHub repository, separate from the app, so only you can see them. Each device needs a key once to read and save it. <a href="#" id="keyHelpLink">How to make a key</a></p>
         <div class="hidden muted" id="keyHelp">
           <ol>
             <li>On GitHub, open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Settings → Developer settings → Fine-grained tokens → Generate new token</a>.</li>
             <li>Name it "Verse Memory" and pick an expiry (up to a year).</li>
-            <li>Under <strong>Repository access</strong>, choose <strong>Only select repositories</strong> and pick <strong>Verse-Memory</strong>.</li>
+            <li>Under <strong>Repository access</strong>, choose <strong>Only select repositories</strong> and pick <strong>Verse-Memory-Data</strong>.</li>
             <li>Under <strong>Permissions → Repository permissions</strong>, set <strong>Contents</strong> to <strong>Read and write</strong>. Leave everything else alone.</li>
             <li>Generate it, copy it, and paste it below. You can use the same key on each of your devices.</li>
           </ol>
           <p>This key can only change that one repository. You can delete it on GitHub at any time.</p>
         </div>
-        <label class="field"><span>Repository</span><input id="sRepo" value="DerekB925/Verse-Memory" autocomplete="off"></label>
+        <label class="field"><span>Repository</span><input id="sRepo" value="DerekB925/Verse-Memory-Data" autocomplete="off"></label>
         <label class="field"><span>Key</span><input id="sToken" type="password" autocomplete="off" placeholder="github_pat_…"></label>
         <button class="btn primary" id="connectBtn">Connect</button>
       </div>
@@ -434,6 +434,11 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     return state.topic ? data.verses.filter(v => v.topic === state.topic) : data.verses.slice();
   }
   const prog = id => data.progress[id] || {};
+  // A statement is an item with no reference: something to memorise on its own.
+  const isStatement = item => !item.ref;
+  const label = item => item.ref || ((topicName(item.topic) ? topicName(item.topic) + ' statement' : 'Statement'));
+  const opening = item => item.text.split(/\s+/).slice(0, 4).join(' ') + '…';
+  const refThen = item => item.ref ? `${spokenRef(item.ref)}. ${item.text}` : item.text;
 
   // ---------- speech ----------
   const synth = window.speechSynthesis;
@@ -490,14 +495,14 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
   function partsFor(item, which){
     const out = [];
     if (which.includes('t') && item.truth) out.push([item.truth, $('cardT')]);
-    if (which.includes('v')) out.push([`${spokenRef(item.ref)}. ${item.text}`, $('cardV')]);
+    if (which.includes('v')) out.push([refThen(item), $('cardV')]);
     return out;
   }
   // The truth is read once at the start; the verse is split into pieces, the reference with the first.
   function piecesFor(item, which){
     const pieces = [];
     if (which.includes('v')) sentences(item.text).forEach((t, i) => pieces.push({
-      text: (i === 0 ? spokenRef(item.ref) + '. ' : '') + t, el: () => $('vText').children[i] }));
+      text: (i === 0 && item.ref ? spokenRef(item.ref) + '. ' : '') + t, el: () => $('vText').children[i] }));
     const header = which.includes('t') && item.truth && pieces.length ? item.truth : null;
     if (!pieces.length) pieces.push({ text: item.truth || spokenRef(item.ref), el: () => $('cardT') });
     return { header, pieces };
@@ -607,7 +612,8 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     }
     $('cardT').classList.toggle('hidden', !item.truth);
     $('tText').textContent = item.truth || '';
-    $('refText').textContent = item.ref;
+    $('refText').textContent = label(item);
+    $('cardV').querySelector('[data-say]').textContent = isStatement(item) ? '▶ Statement' : '▶ Verse';
     $('vText').innerHTML = '';
     sentences(item.text).forEach(t => {
       const sp = document.createElement('span'); sp.className = 'piece'; sp.textContent = t + ' '; $('vText').appendChild(sp); });
@@ -646,7 +652,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
       const b = document.createElement('button');
       b.innerHTML = '<span class="n"></span><span class="grow"><span class="ref"></span><span class="sub"></span></span>';
       b.querySelector('.n').textContent = i + 1;
-      b.querySelector('.ref').textContent = v.ref;
+      b.querySelector('.ref').textContent = label(v);
       b.querySelector('.sub').textContent = v.truth || (v.text.split(/\s+/).slice(0, 9).join(' ') + '…');
       const p = prog(v.id);
       if (p.known || p.pct != null){
@@ -685,7 +691,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     const p = P.pool === 'notyet' ? L.filter(v => !prog(v.id).known) : L;
     return p.length ? p : L;
   }
-  const usesTruth = item => P.prompt === 'truth' && !!item.truth;
+  const usesTruth = item => P.prompt === 'truth' && !!item.truth && !isStatement(item);
   function setButtons(mode){   // idle | busy | listening
     $('pStart').classList.toggle('hidden', mode !== 'idle');
     $('pDone').classList.toggle('hidden', mode !== 'listening');
@@ -697,9 +703,9 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     $('quizCard').classList.toggle('hidden', !item);
     if (!item){ status(''); return; }
     const L = list();
-    $('quizNum').textContent = usesTruth(item) ? 'Truth summary' : 'Reference';
-    $('quizQ').textContent = usesTruth(item) ? item.truth : item.ref;
-    $('quizRef').textContent = item.ref;
+    $('quizNum').textContent = isStatement(item) ? 'Statement' : usesTruth(item) ? 'Truth summary' : 'Reference';
+    $('quizQ').textContent = isStatement(item) ? label(item) + ': ' + opening(item) : usesTruth(item) ? item.truth : item.ref;
+    $('quizRef').textContent = label(item);
     $('quizV').textContent = item.text;
     $('quizScore').textContent = score.asked ? `${score.right} of ${score.asked}` : `${L.length} verse${L.length === 1 ? '' : 's'}`;
   }
@@ -869,7 +875,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
 
   function markVerse(heard, item){
     const all = tokens(heard, 'x');
-    const r = findRef(item.ref, all);
+    const r = item.ref ? findRef(item.ref, all) : { ok:false, said: all };
     const ops = align(tokens(item.text, 'v'), r.said);
     const ok = ops.filter(o => o.t === 'ok').length, missed = ops.filter(o => o.t === 'miss').length;
     const pc = (a, b) => b ? Math.round(100 * a / b) : 100;
@@ -888,12 +894,12 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     key.innerHTML = '<span class="miss">highlighted</span> = missed &nbsp; <span class="extra">crossed out</span> = not in the verse';
     const wrap = document.createElement('div'); wrap.className = 'part';
     const h = document.createElement('div'); h.className = 'verdict ' + grade(res.pct);
-    h.textContent = (res.withRef ? 'Verse and reference: ' : 'Verse: ') + (res.pct === 100 ? 'Word-perfect 🎉' : res.pct + '%');
+    h.textContent = (isStatement(item) ? 'Statement: ' : res.withRef ? 'Verse and reference: ' : 'Verse: ') + (res.pct === 100 ? 'Word-perfect 🎉' : res.pct + '%');
     wrap.appendChild(h);
     const rl = document.createElement('div'); rl.className = 'ref'; rl.style.margin = '6px 0';
     rl.textContent = res.withRef
       ? (res.refOk ? '✓ ' : '✗ ') + item.ref + (res.refOk ? '' : (res.heardRef ? '  (I heard “' + res.heardRef + '”)' : '  (I didn’t hear it)'))
-      : item.ref;
+      : label(item);
     if (!res.refOk) rl.classList.add('miss');
     const body = document.createElement('div'); body.className = 'verse a diff';
     res.ops.forEach(o => {
@@ -927,10 +933,10 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     $('quizHeard').classList.add('hidden'); $('quizAnswer').classList.add('hidden'); $('plainAnswer').classList.remove('hidden');
     const item = quizItem, withRef = usesTruth(item);
     status('<span class="verdict">🔊 Asking…</span>');
-    await say(withRef ? item.truth : spokenRef(item.ref), $('quizCard'));
+    await say(isStatement(item) ? 'Say the ' + label(item) + '. It begins: ' + opening(item).replace(/…$/, '') : withRef ? item.truth : spokenRef(item.ref), $('quizCard'));
     if (!alive()) return;
     if (!SR){ setButtons('idle'); status('Say it out loud, then tap <strong>Show verse</strong>.'); return; }
-    const heard = await listen(withRef ? 'Say the reference and the verse.' : 'Say the verse.');
+    const heard = await listen(isStatement(item) ? 'Say the statement.' : withRef ? 'Say the reference and the verse.' : 'Say the verse.');
     if (!alive()) return;
     if (heard === null){ setButtons('idle'); return; }
     if (!heard){ setButtons('idle'); status('I didn’t hear anything. Tap <strong>Start</strong> to try again.'); return; }
@@ -942,7 +948,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     else {
       await say(`${res.pct} percent.` + (res.withRef && !res.refOk ? ' The reference wasn’t right.' : ''));
       if (!alive()) return;
-      if (P.readBack){ await say(`It's ${spokenRef(item.ref)}. ${item.text}`, $('quizCard')); if (!alive()) return; }
+      if (P.readBack){ await say(item.ref ? `It's ${spokenRef(item.ref)}. ${item.text}` : `It's: ${item.text}`, $('quizCard')); if (!alive()) return; }
     }
     if (P.auto){
       status('Going on to the next verse…');
@@ -1002,15 +1008,15 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
   };
   $('saveVerse').onclick = () => {
     const ref = $('fRef').value.trim(), text = $('fText').value.trim().replace(/\s+/g, ' ');
-    if (!ref || !text){
-      $('editMsg').textContent = 'Please fill in the reference and the verse text.';
+    if (!text){
+      $('editMsg').textContent = 'Please fill in the text to memorise.';
       $('editMsg').classList.remove('hidden'); return;
     }
     const v = Object.assign({}, editing || { id: uid(), added: Date.now() },
       { ref, text, truth: $('fTruth').value.trim(), topic: $('fTopic').value === '__new' ? '' : $('fTopic').value });
     change({ t: 'verse', v });
     if (!editing){
-      $('editMsg').textContent = `Saved ${ref}. Add another, or tap Cancel to go back.`;
+      $('editMsg').textContent = `Saved ${ref || 'the statement'}. Add another, or tap Cancel to go back.`;
       $('editMsg').classList.remove('hidden');
       $('fRef').value = ''; $('fText').value = ''; $('fTruth').value = ''; $('fRef').focus();
       state.current = v.id; save();
@@ -1018,7 +1024,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
   };
   $('cancelEdit').onclick = () => showTab(returnTab);
   $('deleteVerse').onclick = () => {
-    if (!editing || !confirm(`Delete ${editing.ref}? This can’t be undone.`)) return;
+    if (!editing || !confirm(`Delete ${label(editing)}? This can’t be undone.`)) return;
     change({ t: 'delVerse', id: editing.id }); editing = null; showTab(returnTab);
   };
   function renderTopicList(){
