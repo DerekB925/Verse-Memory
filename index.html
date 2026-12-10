@@ -1075,25 +1075,31 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     state.version = tr; save();
     if ($('fText').value.trim() && !confirm('Replace the verse text that’s already there?')) return;
     msg('Looking up ' + r.ref + '…'); $('lookupBtn').disabled = true;
+    const url = `https://bolls.life/get-text/${tr}/${r.book}/${r.chapter}/`;
     try {
-      let list;
-      if (r.verses.length){
-        const res = await fetch('https://bolls.life/get-verses/', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify([{ translation: tr, book: r.book, chapter: r.chapter, verses: r.verses }]) });
-        if (!res.ok) throw new Error('http');
-        list = (await res.json())[0] || [];
-      } else {
-        const res = await fetch(`https://bolls.life/get-text/${tr}/${r.book}/${r.chapter}/`);
-        if (!res.ok) throw new Error('http');
-        list = await res.json();
+      // A plain GET of the whole chapter: the simplest kind of request for a browser to make to another site.
+      let res;
+      try { res = await fetch(url); }
+      catch(e){
+        // Tell apart "can't reach it" from "the browser won't let this page read it".
+        let reachable = false;
+        try { await fetch(url, { mode: 'no-cors' }); reachable = true; } catch(e2){}
+        msg(reachable
+          ? 'The look-up service answered, but your browser blocked the app from reading it (code: cors). Type or paste the verse for now.'
+          : 'The look-up service couldn’t be reached (code: network). Check your connection, or type or paste the verse instead.');
+        return;
       }
-      const text = (list || []).sort((a, b) => a.verse - b.verse).map(v => cleanVerse(v.text)).filter(Boolean).join(' ');
+      if (!res.ok){ msg(`The look-up service said no (code: ${res.status}). Type or paste the verse for now.`); return; }
+      const chapter = await res.json();
+      const want = r.verses.length ? new Set(r.verses) : null;
+      const text = (Array.isArray(chapter) ? chapter : []).filter(v => !want || want.has(+v.verse))
+        .sort((a, b) => a.verse - b.verse).map(v => cleanVerse(v.text)).filter(Boolean).join(' ');
       if (!text){ msg(`I couldn’t find ${r.ref} in that version. Check the chapter and verse numbers.`); return; }
       $('fRef').value = r.ref; $('fText').value = text;
       lookedUp = tr;
       msg(`Found ${r.ref} (${$('fVersion').selectedOptions[0].textContent}). You can edit the text before saving.`);
     } catch(e){
-      msg('The look-up service couldn’t be reached just now. Check your connection, or type or paste the verse instead.');
+      msg('Something went wrong reading the verse (code: ' + (e && e.name || 'error') + '). Type or paste the verse for now.');
     } finally { $('lookupBtn').disabled = false; }
   }
   let lookedUp = '';
