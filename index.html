@@ -198,6 +198,9 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
         </select>
       </div>
       <div class="row" style="margin-top:8px">
+        <button class="btn grow" id="pChooseBtn">Choose which verses…</button>
+      </div>
+      <div class="row" style="margin-top:8px">
         <label class="muted" for="pRate">Speed</label>
         <input type="range" id="pRate" min="0.5" max="1.6" step="0.1" value="1">
         <span id="pRateVal" class="muted" style="min-width:3em">1.0×</span>
@@ -212,6 +215,15 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
           <select id="pSilence"><option value="3">3</option><option value="4">4</option><option value="6">6</option><option value="8">8</option></select>
           seconds of silence</label>
       </details>
+    </div>
+    <div class="card hidden" id="pChooser">
+      <div class="label"><span>Tick the verses to practise</span><span class="badge" id="pChosenCount"></span></div>
+      <div id="pChooseList"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn primary grow" id="pUseChosen">Practise these</button>
+        <button class="btn" id="pChooseClear">Clear</button>
+        <button class="btn" id="pChooseCancel">Cancel</button>
+      </div>
     </div>
     <div class="card" id="quizCard">
       <div class="label"><span class="qnum" id="quizNum"></span><span id="quizScore" class="badge"></span></div>
@@ -766,6 +778,40 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     showTab('read'); playSequence(false);
   };
   $('practiseChosen').onclick = () => { useChosen(); showTab('practice'); };
+
+  // Choosing verses from the Practise tab: a tick list of the verses in the topics picked.
+  let pChoosing = false;
+  function renderPChooser(){
+    $('pChooser').classList.toggle('hidden', !pChoosing);
+    $('quizCard').classList.toggle('hidden', pChoosing || !quizItem);
+    $('pChooseBtn').textContent = onlyChosen() ? `Practising ${state.chosen.length} chosen verse${state.chosen.length === 1 ? '' : 's'}: change…` : 'Choose which verses…';
+    if (!pChoosing) return;
+    const topics = state.topics.filter(id => data.topics.some(t => t.id === id));
+    const L = topics.length ? data.verses.filter(v => topics.includes(v.topic)) : data.verses;
+    const box = $('pChooseList'); box.innerHTML = '';
+    L.forEach(v => {
+      const l = document.createElement('label'); l.className = 'check';
+      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = state.chosen.includes(v.id);
+      c.onchange = () => {
+        state.chosen = c.checked ? state.chosen.concat(v.id) : state.chosen.filter(x => x !== v.id);
+        save(); countP();
+      };
+      const t = document.createElement('span');
+      const strong = document.createElement('strong'); strong.textContent = label(v);
+      const sub = document.createElement('span'); sub.className = 'muted'; sub.style.display = 'block';
+      sub.textContent = v.truth || opening(v);
+      t.append(strong, sub); l.append(c, t); box.appendChild(l);
+    });
+    countP();
+  }
+  function countP(){
+    $('pChosenCount').textContent = `${state.chosen.length} chosen`;
+    $('pUseChosen').disabled = !state.chosen.length;
+  }
+  $('pChooseBtn').onclick = () => { endFlow(); pChoosing = !pChoosing; renderPChooser(); };
+  $('pChooseCancel').onclick = () => { pChoosing = false; renderPChooser(); };
+  $('pChooseClear').onclick = () => { state.chosen = []; state.onlyChosen = false; save(); quizItem = null; renderPChooser(); refresh(); };
+  $('pUseChosen').onclick = () => { pChoosing = false; useChosen(); refresh(); nextQuiz(); renderPChooser(); };
 
   // ---------- practise ----------
   // Like learning with a partner: the app gives you the truth (or the reference),
@@ -1342,6 +1388,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     $('tabs').classList.toggle('hidden', name === 'edit' || name === 'settings');
     if (name !== 'practice') endFlow();
     if (name !== 'recap') choosing = false;
+    if (name !== 'practice') pChoosing = false;
     togglePanel(false);
     if (name !== 'read') stop();
     if (name === 'practice' && !quizItem) nextQuiz();
@@ -1359,6 +1406,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
       if (quizItem) quizItem = data.verses.find(v => v.id === quizItem.id) || null;
       if (!quizItem && list().length && !listening) nextQuiz(); else showQuiz();
       if (!list().length) status('No verses here yet. Tap ＋ to add one.');
+      renderPChooser();
     }
     if (currentTab === 'edit') renderTopicList();
     pad();

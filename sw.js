@@ -1,5 +1,5 @@
 // Caches the app so it works offline. Bump VERSION when files change.
-const VERSION = 'vm-v8';
+const VERSION = 'vm-v9';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
