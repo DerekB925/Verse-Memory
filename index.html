@@ -222,16 +222,13 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
       <label class="field"><span>Reference, e.g. Romans 8:28 (leave empty for a statement to memorise)</span><input id="fRef" autocomplete="off"></label>
       <div class="row" style="margin:-4px 0 14px">
         <select id="fVersion" class="grow" aria-label="Bible version">
-          <option value="NIVUK">NIV (UK, 2011)</option>
-          <option value="NIV2011">NIV (US, 2011)</option>
-          <option value="NIV">NIV (1984)</option>
+          <option value="BSB">Berean Standard Bible</option>
           <option value="ESV">ESV</option>
           <option value="NLT">NLT</option>
           <option value="NKJV">NKJV</option>
           <option value="NASB">NASB (1995)</option>
           <option value="CSB17">CSB</option>
           <option value="NET">NET</option>
-          <option value="BSB">Berean Standard Bible</option>
           <option value="AMP">Amplified</option>
           <option value="MSG">The Message</option>
           <option value="KJV">KJV</option>
@@ -443,7 +440,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
 
   // ---------- view state (this device only) ----------
-  const defaults = { topic: '', current: '', version: 'NIVUK', rate: 1, voice: '', what: 'tv', how: 'once', pieceTime: 60, practice: {} };
+  const defaults = { topic: '', current: '', version: 'BSB', rate: 1, voice: '', what: 'tv', how: 'once', pieceTime: 60, practice: {} };
   const state = Object.assign({}, defaults, load(STATE_KEY, {}));
   const save = () => store(STATE_KEY, state);
 
@@ -457,7 +454,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
   const prog = id => data.progress[id] || {};
   // A statement is an item with no reference: something to memorise on its own.
   const isStatement = item => !item.ref;
-  const versionName = code => { const o = document.querySelector(`#fVersion option[value="${code}"]`); return o ? o.textContent : code; };
+  const versionName = code => { const o = document.querySelector(`#fVersion option[value="${code}"]`); return o ? o.textContent : ({NIVUK:'NIV (UK)', NIV2011:'NIV', NIV:'NIV (1984)'}[code] || code); };
   const label = item => item.ref || ((topicName(item.topic) ? topicName(item.topic) + ' statement' : 'Statement'));
   const opening = item => item.text.split(/\s+/).slice(0, 4).join(' ') + '…';
   const refThen = item => item.ref ? `${spokenRef(item.ref)}. ${item.text}` : item.text;
@@ -1016,8 +1013,8 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     $('fRef').value = item ? item.ref : '';
     $('fText').value = item ? item.text : '';
     $('fTruth').value = item ? (item.truth || '') : '';
-    $('fVersion').value = (item && item.version) || state.version || 'NIVUK';
-    if (!$('fVersion').value) $('fVersion').value = 'NIVUK';
+    $('fVersion').value = (item && item.version) || state.version || 'BSB';
+    if (!$('fVersion').value) $('fVersion').value = 'BSB';
     lookedUp = ''; $('lookupMsg').classList.add('hidden');
     fillTopicSelect($('fTopic'), item ? item.topic : state.topic, { none: 'No topic', create: true });
     $('deleteVerse').classList.toggle('hidden', !item);
@@ -1094,6 +1091,9 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
       const want = r.verses.length ? new Set(r.verses) : null;
       const text = (Array.isArray(chapter) ? chapter : []).filter(v => !want || want.has(+v.verse))
         .sort((a, b) => a.verse - b.verse).map(v => cleanVerse(v.text)).filter(Boolean).join(' ');
+      // Some publishers have made the service withdraw their version; it then sends a notice instead of the verse.
+      if (/prohibited me|from today onward|choose truly free translations/i.test(text)){
+        msg('The look-up service isn’t allowed to provide that version any more. Pick another version, or paste the verse in yourself.'); return; }
       if (!text){ msg(`I couldn’t find ${r.ref} in that version. Check the chapter and verse numbers.`); return; }
       $('fRef').value = r.ref; $('fText').value = text;
       lookedUp = tr;
