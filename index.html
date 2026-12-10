@@ -92,6 +92,8 @@ details summary{cursor:pointer;margin-top:8px}
 .topicrow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .btn.danger{color:var(--accent)}
 .empty{text-align:center;padding:28px 16px}
+.ico{width:22px;height:22px;display:block;margin:auto}
+#gearBtn{min-width:52px}
 .filterbtn{text-align:left;display:flex;justify-content:space-between;gap:8px;background:var(--card)}
 .check{display:flex;gap:10px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);font-size:16px}
 .check input{transform:scale(1.25)}
@@ -106,7 +108,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
   <span id="syncPill" class="sync hidden"></span>
   <span id="progressPill" class="badge"></span>
   <button class="iconbtn" id="addBtn" aria-label="Add a verse" title="Add a verse">＋</button>
-  <button class="iconbtn" id="settingsBtn" aria-label="Settings and sync" title="Settings and sync">⚙</button>
+  <button class="iconbtn" id="settingsBtn" aria-label="Settings and sync" title="Settings and sync"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94a7.07 7.07 0 0 0 .06-.94 7.07 7.07 0 0 0-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0-.06.94c0 .32.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg></button>
 </header>
 <nav class="tabs" role="tablist" id="tabs">
   <button role="tab" data-tab="read" aria-selected="true">Read</button>
@@ -338,7 +340,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     <div class="row">
       <button class="btn primary grow big" id="playAll">▶ Play</button>
       <button class="btn" id="stopBtn">■ Stop</button>
-      <button class="btn" id="gearBtn" aria-label="Speed and voice" aria-expanded="false">⚙</button>
+      <button class="btn" id="gearBtn" aria-label="Speed and voice" title="Speed and voice" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4.2 18a9 9 0 1 1 15.6 0"/><path d="M12 14l4.5-5"/><circle cx="12" cy="14" r="1.6" fill="currentColor" stroke="none"/><path d="M7 11.5h.01M8.5 8h.01M12 6.5h.01"/></svg></button>
     </div>
     <div class="row">
       <select id="whatSel" class="half" aria-label="What to play">
