@@ -92,6 +92,11 @@ details summary{cursor:pointer;margin-top:8px}
 .topicrow{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .btn.danger{color:var(--accent)}
 .empty{text-align:center;padding:28px 16px}
+.filterbtn{text-align:left;display:flex;justify-content:space-between;gap:8px;background:var(--card)}
+.check{display:flex;gap:10px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);font-size:16px}
+.check input{transform:scale(1.25)}
+.tick{min-width:1.6em;font-size:18px;color:var(--gold-text)}
+.choosebar{position:sticky;bottom:0;background:var(--bg);padding:10px 0}
 code{background:var(--soft);padding:1px 5px;border-radius:5px}
 </style>
 </head>
@@ -110,8 +115,16 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
 </nav>
 <div class="topicbar hidden" id="topicBar">
   <div class="row">
-    <label class="muted" for="topicSel">Topic</label>
-    <select id="topicSel" class="grow"></select>
+    <span class="muted">Showing</span>
+    <button class="btn grow filterbtn" id="filterBtn" aria-expanded="false"></button>
+  </div>
+  <div class="card hidden" id="filterPanel" style="margin:8px 0 0">
+    <div id="filterChosen"></div>
+    <div id="filterTopics"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn small" id="filterAll">Show all verses</button>
+      <button class="btn small primary" id="filterDone" style="margin-left:auto">Done</button>
+    </div>
   </div>
 </div>
 
@@ -149,8 +162,21 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
 
   <!-- RECAP -->
   <section id="tab-recap" class="hidden">
-    <p class="muted">Tap any verse to go over it again.</p>
+    <div class="row spread" style="margin-bottom:8px">
+      <p class="muted" id="recapHint" style="margin:0">Tap any verse to go over it again.</p>
+      <button class="btn small" id="chooseBtn">Choose verses</button>
+    </div>
     <div class="card list" id="recapList"></div>
+    <div class="choosebar hidden" id="chooseBar">
+      <div class="row">
+        <span class="muted" id="chosenCount"></span>
+        <button class="btn small" id="chooseNone">Clear</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn primary grow" id="readChosen">▶ Read these aloud</button>
+        <button class="btn grow" id="practiseChosen">Practise these</button>
+      </div>
+    </div>
   </section>
 
   <!-- PRACTISE -->
@@ -313,6 +339,8 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
         <option value="repeat">On repeat</option>
         <option value="pieces">In pieces</option>
         <option value="timed">Timed pieces</option>
+        <option value="seq">One after another</option>
+        <option value="seqloop">One after another, on repeat</option>
       </select>
     </div>
     <div class="row hidden" id="pieceRow">
@@ -440,16 +468,23 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
 
   // ---------- view state (this device only) ----------
-  const defaults = { topic: '', current: '', version: 'BSB', rate: 1, voice: '', what: 'tv', how: 'once', pieceTime: 60, practice: {} };
+  const defaults = { topics: [], chosen: [], onlyChosen: false, current: '', version: 'BSB', rate: 1, voice: '', what: 'tv', how: 'once', pieceTime: 60, practice: {} };
   const state = Object.assign({}, defaults, load(STATE_KEY, {}));
   const save = () => store(STATE_KEY, state);
 
   const topicName = id => (data.topics.find(t => t.id === id) || {}).name || '';
   const sortedTopics = () => data.topics.slice().sort((a, b) => a.name.localeCompare(b.name));
   // The verses on show, following the topic filter.
+  // Older versions kept one topic; now any number can be picked, or a hand-picked set of verses.
+  if (state.topic && !(state.topics || []).length){ state.topics = [state.topic]; }
+  delete state.topic;
+  if (!Array.isArray(state.topics)) state.topics = [];
+  if (!Array.isArray(state.chosen)) state.chosen = [];
+  const onlyChosen = () => state.onlyChosen && data.verses.some(v => state.chosen.includes(v.id));
   function list(){
-    if (state.topic && !data.topics.some(t => t.id === state.topic)) state.topic = '';
-    return state.topic ? data.verses.filter(v => v.topic === state.topic) : data.verses.slice();
+    if (onlyChosen()) return data.verses.filter(v => state.chosen.includes(v.id));
+    const topics = state.topics.filter(id => data.topics.some(t => t.id === id));
+    return topics.length ? data.verses.filter(v => topics.includes(v.topic)) : data.verses.slice();
   }
   const prog = id => data.progress[id] || {};
   // A statement is an item with no reference: something to memorise on its own.
@@ -548,6 +583,28 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
       await pause(1200);
     } while (token === playToken);
   }
+  // One after another: every verse on show, from this one on, with the parts chosen in the first menu.
+  async function playSequence(loop){
+    stop();
+    const token = ++playToken, live = () => token === playToken;
+    do {
+      const L = list();
+      for (let i = viewing; i < L.length; i++){
+        if (!live()) return;
+        viewing = i; state.current = L[i].id; save(); renderRead(); playLabel();
+        const parts = partsFor(L[i], state.what);
+        if (!parts.length) parts.push([refThen(L[i]), $('cardV')]);   // no truth summary: read the verse
+        for (const [text, el] of parts){
+          if (!live()) return;
+          await speak(text, el); await pause(500);
+        }
+        if (!live()) return;
+        await pause(1500);
+      }
+      viewing = 0;
+    } while (loop && live());
+    if (!loop && live()){ const L = list(); viewing = L.length - 1; }
+  }
   async function playPieces(timed){
     stop();
     const token = ++playToken, item = cur(); if (!item) return;
@@ -588,7 +645,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
   $('piecePrev').onclick = () => movePiece(-1);
   $('pieceNext').onclick = () => movePiece(1);
   const playLabel = () => {
-    $('playAll').textContent = { once:'▶ Play', repeat:'🔁 Play on repeat', pieces:'🔁 Play in pieces', timed:'⏱ Play timed pieces' }[state.how];
+    $('playAll').textContent = { once:'▶ Play', repeat:'🔁 Play on repeat', pieces:'🔁 Play in pieces', timed:'⏱ Play timed pieces', seq:'▶ Play one after another', seqloop:'🔁 Play all on repeat' }[state.how] || '▶ Play';
     const usesPieces = state.how === 'pieces' || state.how === 'timed';
     $('pieceRow').classList.toggle('hidden', !usesPieces);
     $('pieceTime').classList.toggle('hidden', state.how !== 'timed');
@@ -597,6 +654,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
   $('playAll').onclick = () => {
     if (state.how === 'once') play(state.what, false);
     else if (state.how === 'repeat') play(state.what, true);
+    else if (state.how === 'seq' || state.how === 'seqloop') playSequence(state.how === 'seqloop');
     else { if (state.how === 'timed') pieceIndex = 0; playPieces(state.how === 'timed'); }
   };
   document.querySelectorAll('[data-say]').forEach(b => b.onclick = () => play(b.dataset.say, false));
@@ -663,14 +721,22 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
   $('editBtn').onclick = () => { const item = cur(); if (item) openEditor(item); };
 
   // ---------- recap ----------
+  let choosing = false;
   function renderRecap(){
     const box = $('recapList'); box.innerHTML = '';
-    const L = list();
+    $('chooseBtn').textContent = choosing ? 'Done choosing' : 'Choose verses';
+    $('recapHint').textContent = choosing ? 'Tap verses to choose them.' : 'Tap any verse to go over it again.';
+    $('chooseBar').classList.toggle('hidden', !choosing && !state.chosen.length);
+    $('chosenCount').textContent = state.chosen.length ? `${state.chosen.length} chosen` : 'None chosen yet';
+    ['readChosen','practiseChosen','chooseNone'].forEach(id => $(id).disabled = !state.chosen.length);
+    // While choosing, show every verse in the topics picked, not just the chosen ones.
+    const L = choosing && onlyChosen() ? (state.topics.length ? data.verses.filter(v => state.topics.includes(v.topic)) : data.verses.slice()) : list();
     if (!L.length){ box.innerHTML = '<p class="muted" style="margin:0">No verses here yet. Tap ＋ to add one.</p>'; return; }
     L.forEach((v, i) => {
       const b = document.createElement('button');
       b.innerHTML = '<span class="n"></span><span class="grow"><span class="ref"></span><span class="sub"></span></span>';
-      b.querySelector('.n').textContent = i + 1;
+      b.querySelector('.n').textContent = choosing ? (state.chosen.includes(v.id) ? '☑' : '☐') : i + 1;
+      if (choosing) b.querySelector('.n').classList.add('tick');
       b.querySelector('.ref').textContent = label(v);
       b.querySelector('.sub').textContent = v.truth || (v.text.split(/\s+/).slice(0, 9).join(' ') + '…');
       const p = prog(v.id);
@@ -680,10 +746,26 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
         badge.textContent = p.known ? 'known' : p.pct + '%';
         b.appendChild(badge);
       }
-      b.onclick = () => { state.current = v.id; save(); showTab('read'); };
+      b.onclick = () => {
+        if (choosing){
+          state.chosen = state.chosen.includes(v.id) ? state.chosen.filter(x => x !== v.id) : state.chosen.concat(v.id);
+          save(); renderRecap(); return;
+        }
+        state.current = v.id; save(); showTab('read');
+      };
       box.appendChild(b);
     });
   }
+
+  $('chooseBtn').onclick = () => { choosing = !choosing; refresh(); };
+  $('chooseNone').onclick = () => { state.chosen = []; state.onlyChosen = false; save(); quizItem = null; refresh(); };
+  const useChosen = () => { choosing = false; state.onlyChosen = true; quizItem = null; save(); };
+  $('readChosen').onclick = () => {
+    useChosen();
+    state.current = list()[0].id; state.how = 'seq'; $('howSel').value = 'seq'; save();
+    showTab('read'); playSequence(false);
+  };
+  $('practiseChosen').onclick = () => { useChosen(); showTab('practice'); };
 
   // ---------- practise ----------
   // Like learning with a partner: the app gives you the truth (or the reference),
@@ -1016,7 +1098,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     $('fVersion').value = (item && item.version) || state.version || 'BSB';
     if (!$('fVersion').value) $('fVersion').value = 'BSB';
     lookedUp = ''; $('lookupMsg').classList.add('hidden');
-    fillTopicSelect($('fTopic'), item ? item.topic : state.topic, { none: 'No topic', create: true });
+    fillTopicSelect($('fTopic'), item ? item.topic : (state.topics.length === 1 ? state.topics[0] : ''), { none: 'No topic', create: true });
     $('deleteVerse').classList.toggle('hidden', !item);
     $('editMsg').classList.add('hidden');
     renderTopicList();
@@ -1131,6 +1213,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
   $('cancelEdit').onclick = () => showTab(returnTab);
   $('deleteVerse').onclick = () => {
     if (!editing || !confirm(`Delete ${label(editing)}? This can’t be undone.`)) return;
+    state.chosen = state.chosen.filter(x => x !== editing.id); save();
     change({ t: 'delVerse', id: editing.id }); editing = null; showTab(returnTab);
   };
   function renderTopicList(){
@@ -1209,18 +1292,57 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
 
   // ---------- tabs and topic filter ----------
   let currentTab = 'read';
-  function renderTopicBar(){
-    const show = data.topics.length > 0 && ['read','recap','practice'].includes(currentTab);
-    $('topicBar').classList.toggle('hidden', !show);
-    fillTopicSelect($('topicSel'), state.topic, { none: 'All verses' });
+  function filterLabel(){
+    if (onlyChosen()) return `My chosen verses (${state.chosen.length})`;
+    const names = state.topics.map(topicName).filter(Boolean);
+    return names.length ? names.join(', ') : 'All verses';
   }
-  $('topicSel').onchange = e => { state.topic = e.target.value; save(); quizItem = null; refresh(); if (currentTab === 'practice') nextQuiz(); };
+  function renderTopicBar(){
+    const show = (data.topics.length > 0 || state.chosen.length > 0) && ['read','recap','practice'].includes(currentTab);
+    $('topicBar').classList.toggle('hidden', !show);
+    $('filterBtn').innerHTML = '<span></span><span>▾</span>';
+    $('filterBtn').firstChild.textContent = filterLabel();
+  }
+  function renderFilterPanel(){
+    const mk = (labelText, checked, onchange) => {
+      const l = document.createElement('label'); l.className = 'check';
+      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = checked; c.onchange = () => onchange(c.checked);
+      const t = document.createElement('span'); t.textContent = labelText;
+      l.append(c, t); return l;
+    };
+    const fc = $('filterChosen'); fc.innerHTML = '';
+    if (state.chosen.length) fc.appendChild(mk(`Only my chosen verses (${state.chosen.length})`, state.onlyChosen, on => { state.onlyChosen = on; filterChanged(); }));
+    const ft = $('filterTopics'); ft.innerHTML = '';
+    if (data.topics.length){
+      const h = document.createElement('div'); h.className = 'muted'; h.style.margin = '8px 0 2px'; h.textContent = 'Topics (tick as many as you like)';
+      ft.appendChild(h);
+      sortedTopics().forEach(t => {
+        const n = data.verses.filter(v => v.topic === t.id).length;
+        ft.appendChild(mk(`${t.name} (${n})`, state.topics.includes(t.id), on => {
+          state.topics = on ? state.topics.concat(t.id) : state.topics.filter(x => x !== t.id);
+          if (on) state.onlyChosen = false;
+          filterChanged();
+        }));
+      });
+    }
+  }
+  function filterChanged(){ stop(); save(); quizItem = null; state.current = ''; viewing = 0; refresh(); renderFilterPanel(); if (currentTab === 'practice') nextQuiz(); }
+  const togglePanel = open => {
+    $('filterPanel').classList.toggle('hidden', !open);
+    $('filterBtn').setAttribute('aria-expanded', open);
+    if (open) renderFilterPanel();
+  };
+  $('filterBtn').onclick = () => togglePanel($('filterPanel').classList.contains('hidden'));
+  $('filterDone').onclick = () => togglePanel(false);
+  $('filterAll').onclick = () => { state.topics = []; state.onlyChosen = false; filterChanged(); };
   function showTab(name){
     currentTab = name;
     document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
     ['read','recap','practice','edit','settings'].forEach(t => $('tab-'+t).classList.toggle('hidden', t !== name));
     $('tabs').classList.toggle('hidden', name === 'edit' || name === 'settings');
     if (name !== 'practice') endFlow();
+    if (name !== 'recap') choosing = false;
+    togglePanel(false);
     if (name !== 'read') stop();
     if (name === 'practice' && !quizItem) nextQuiz();
     refresh();
