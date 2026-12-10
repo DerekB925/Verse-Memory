@@ -220,6 +220,25 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     <div class="card">
       <div class="q" id="editTitle" style="margin-bottom:14px">Add a verse</div>
       <label class="field"><span>Reference, e.g. Romans 8:28 (leave empty for a statement to memorise)</span><input id="fRef" autocomplete="off"></label>
+      <div class="row" style="margin:-4px 0 14px">
+        <select id="fVersion" class="grow" aria-label="Bible version">
+          <option value="NIVUK">NIV (UK, 2011)</option>
+          <option value="NIV2011">NIV (US, 2011)</option>
+          <option value="NIV">NIV (1984)</option>
+          <option value="ESV">ESV</option>
+          <option value="NLT">NLT</option>
+          <option value="NKJV">NKJV</option>
+          <option value="NASB">NASB (1995)</option>
+          <option value="CSB17">CSB</option>
+          <option value="NET">NET</option>
+          <option value="BSB">Berean Standard Bible</option>
+          <option value="AMP">Amplified</option>
+          <option value="MSG">The Message</option>
+          <option value="KJV">KJV</option>
+        </select>
+        <button class="btn" id="lookupBtn">Look up</button>
+      </div>
+      <p class="muted hidden" id="lookupMsg" style="margin:-6px 0 12px"></p>
       <label class="field"><span>Verse or statement text</span><textarea id="fText"></textarea></label>
       <label class="field"><span>Truth summary (optional)</span><textarea id="fTruth" class="short" placeholder="A short statement of the truth in this verse"></textarea></label>
       <label class="field"><span>Topic (optional)</span><select id="fTopic"></select></label>
@@ -424,7 +443,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
 
   // ---------- view state (this device only) ----------
-  const defaults = { topic: '', current: '', rate: 1, voice: '', what: 'tv', how: 'once', pieceTime: 60, practice: {} };
+  const defaults = { topic: '', current: '', version: 'NIVUK', rate: 1, voice: '', what: 'tv', how: 'once', pieceTime: 60, practice: {} };
   const state = Object.assign({}, defaults, load(STATE_KEY, {}));
   const save = () => store(STATE_KEY, state);
 
@@ -438,6 +457,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
   const prog = id => data.progress[id] || {};
   // A statement is an item with no reference: something to memorise on its own.
   const isStatement = item => !item.ref;
+  const versionName = code => { const o = document.querySelector(`#fVersion option[value="${code}"]`); return o ? o.textContent : code; };
   const label = item => item.ref || ((topicName(item.topic) ? topicName(item.topic) + ' statement' : 'Statement'));
   const opening = item => item.text.split(/\s+/).slice(0, 4).join(' ') + '…';
   const refThen = item => item.ref ? `${spokenRef(item.ref)}. ${item.text}` : item.text;
@@ -619,7 +639,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     $('vText').innerHTML = '';
     sentences(item.text).forEach(t => {
       const sp = document.createElement('span'); sp.className = 'piece'; sp.textContent = t + ' '; $('vText').appendChild(sp); });
-    $('topicNote').textContent = item.topic ? 'Topic: ' + topicName(item.topic) : '';
+    $('topicNote').textContent = [item.version ? versionName(item.version) : '', item.topic ? 'Topic: ' + topicName(item.topic) : ''].filter(Boolean).join(' · ');
     pieceIndex = 0; playLabel();
     $('prevBtn').disabled = viewing === 0;
     $('nextBtn').disabled = viewing === L.length - 1;
@@ -996,6 +1016,9 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     $('fRef').value = item ? item.ref : '';
     $('fText').value = item ? item.text : '';
     $('fTruth').value = item ? (item.truth || '') : '';
+    $('fVersion').value = (item && item.version) || state.version || 'NIVUK';
+    if (!$('fVersion').value) $('fVersion').value = 'NIVUK';
+    lookedUp = ''; $('lookupMsg').classList.add('hidden');
     fillTopicSelect($('fTopic'), item ? item.topic : state.topic, { none: 'No topic', create: true });
     $('deleteVerse').classList.toggle('hidden', !item);
     $('editMsg').classList.add('hidden');
@@ -1003,6 +1026,79 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     showTab('edit');
     if (!item) $('fRef').focus();
   }
+  // ----- look up a verse by reference (bolls.life) -----
+  const BOOKS = ['Genesis','Exodus','Leviticus','Numbers','Deuteronomy','Joshua','Judges','Ruth','1 Samuel','2 Samuel',
+    '1 Kings','2 Kings','1 Chronicles','2 Chronicles','Ezra','Nehemiah','Esther','Job','Psalms','Proverbs','Ecclesiastes',
+    'Song of Songs','Isaiah','Jeremiah','Lamentations','Ezekiel','Daniel','Hosea','Joel','Amos','Obadiah','Jonah','Micah',
+    'Nahum','Habakkuk','Zephaniah','Haggai','Zechariah','Malachi','Matthew','Mark','Luke','John','Acts','Romans',
+    '1 Corinthians','2 Corinthians','Galatians','Ephesians','Philippians','Colossians','1 Thessalonians','2 Thessalonians',
+    '1 Timothy','2 Timothy','Titus','Philemon','Hebrews','James','1 Peter','2 Peter','1 John','2 John','3 John','Jude','Revelation'];
+  const ALIAS = { psalm:19, ps:19, psa:19, song:22, songofsolomon:22, sos:22, canticles:22, revelations:66, rev:66,
+    phil:50, php:50, philem:57, phlm:57, judg:7, jn:43, jas:59, eccl:21, eccles:21, qoh:21 };
+  function findBook(name){
+    const k = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (ALIAS[k]) return ALIAS[k];
+    const full = BOOKS.findIndex(b => b.toLowerCase().replace(/[^a-z0-9]/g, '') === k);
+    if (full >= 0) return full + 1;
+    // A short form such as "Rom", "1 Cor" or "Eph": the first book that starts with it.
+    if (k.replace(/^\d/, '').length >= 2){
+      const i = BOOKS.findIndex(b => b.toLowerCase().replace(/[^a-z0-9]/g, '').startsWith(k));
+      if (i >= 0) return i + 1;
+    }
+    return 0;
+  }
+  // "Romans 8:28", "rom 8 28", "John 1:12-13", "Proverbs 12:26, 27", "Psalm 23" -> { book, chapter, verses[], ref }
+  function parseRef(raw){
+    const m = raw.trim().replace(/[–—]/g, '-').match(/^((?:[1-3])?\s*[A-Za-z][A-Za-z .]*?)\s*(\d+)(?:\s*[:.\s]\s*(\d+)(?:\s*([-,])\s*(\d+))?)?\s*$/i);
+    if (!m) return null;
+    const book = findBook(m[1]); if (!book) return null;
+    const ch = +m[2], v1 = m[3] ? +m[3] : 0, v2 = m[5] ? +m[5] : 0;
+    let verses = [];
+    if (v1 && v2 && m[4] === '-' && v2 > v1) for (let v = v1; v <= v2; v++) verses.push(v);
+    else if (v1 && v2) verses = [v1, v2];
+    else if (v1) verses = [v1];
+    const name = BOOKS[book - 1] === 'Psalms' ? 'Psalm' : BOOKS[book - 1];
+    const ref = name + ' ' + ch + (v1 ? ':' + v1 + (v2 ? (m[4] === '-' ? '–' : ', ') + v2 : '') : '');
+    return { book, chapter: ch, verses, ref };
+  }
+  // Verse text comes as HTML, with Strong's numbers (<S>) and footnotes (<sup>) in some versions.
+  const cleanVerse = html => {
+    const d = document.createElement('div');
+    d.innerHTML = String(html || '').replace(/<S>\d+<\/S>/gi, '').replace(/<sup[^>]*>[\s\S]*?<\/sup>/gi, '').replace(/<br\s*\/?>/gi, ' ');
+    return d.textContent.replace(/\s+/g, ' ').trim();
+  };
+  async function lookUp(){
+    const msg = t => { $('lookupMsg').textContent = t; $('lookupMsg').classList.toggle('hidden', !t); };
+    const r = parseRef($('fRef').value);
+    if (!r){ msg('I couldn’t read that reference. Try something like “Romans 8:28” or “John 1:12-13”.'); return; }
+    const tr = $('fVersion').value;
+    state.version = tr; save();
+    if ($('fText').value.trim() && !confirm('Replace the verse text that’s already there?')) return;
+    msg('Looking up ' + r.ref + '…'); $('lookupBtn').disabled = true;
+    try {
+      let list;
+      if (r.verses.length){
+        const res = await fetch('https://bolls.life/get-verses/', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify([{ translation: tr, book: r.book, chapter: r.chapter, verses: r.verses }]) });
+        if (!res.ok) throw new Error('http');
+        list = (await res.json())[0] || [];
+      } else {
+        const res = await fetch(`https://bolls.life/get-text/${tr}/${r.book}/${r.chapter}/`);
+        if (!res.ok) throw new Error('http');
+        list = await res.json();
+      }
+      const text = (list || []).sort((a, b) => a.verse - b.verse).map(v => cleanVerse(v.text)).filter(Boolean).join(' ');
+      if (!text){ msg(`I couldn’t find ${r.ref} in that version. Check the chapter and verse numbers.`); return; }
+      $('fRef').value = r.ref; $('fText').value = text;
+      lookedUp = tr;
+      msg(`Found ${r.ref} (${$('fVersion').selectedOptions[0].textContent}). You can edit the text before saving.`);
+    } catch(e){
+      msg('The look-up service couldn’t be reached just now. Check your connection, or type or paste the verse instead.');
+    } finally { $('lookupBtn').disabled = false; }
+  }
+  let lookedUp = '';
+  $('lookupBtn').onclick = lookUp;
+
   $('fTopic').onchange = e => {
     if (e.target.value !== '__new') return;
     const id = newTopic();
@@ -1016,11 +1112,13 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px}
     }
     const v = Object.assign({}, editing || { id: uid(), added: Date.now() },
       { ref, text, truth: $('fTruth').value.trim(), topic: $('fTopic').value === '__new' ? '' : $('fTopic').value });
+    if (lookedUp) v.version = lookedUp;
+    lookedUp = '';
     change({ t: 'verse', v });
     if (!editing){
       $('editMsg').textContent = `Saved ${ref || 'the statement'}. Add another, or tap Cancel to go back.`;
       $('editMsg').classList.remove('hidden');
-      $('fRef').value = ''; $('fText').value = ''; $('fTruth').value = ''; $('fRef').focus();
+      $('fRef').value = ''; $('fText').value = ''; $('fTruth').value = ''; $('lookupMsg').classList.add('hidden'); $('fRef').focus();
       state.current = v.id; save();
     } else { state.current = v.id; save(); showTab(returnTab); }
   };
